@@ -43,7 +43,8 @@ class ScreeningViewModel(
     /**
      * Falhas de [screeningFailures] que o usuário já dispensou. O aviso só aparece enquanto
      * houver falha fora deste conjunto, então uma falha nova o traz de volta. Vale até a
-     * seleção mudar: a varredura refeita depois de um cancelamento não reabre o aviso.
+     * seleção mudar ou o usuário repetir a varredura ([retryScreening]): a varredura refeita
+     * depois de um cancelamento não reabre o aviso.
      */
     val dismissedFailures: StateFlow<Set<ScreeningPair>> = _dismissedFailures
 
@@ -119,6 +120,10 @@ class ScreeningViewModel(
 
     private fun onSelectionChanged() {
         _shouldRefresh.value = true
+        clearDismissed()
+    }
+
+    private fun clearDismissed() {
         _dismissedFailures.value = emptySet()
         _dismissedStale.value = emptySet()
         _dismissedEmpty.value = emptySet()
@@ -234,17 +239,41 @@ class ScreeningViewModel(
         }
     }
 
-    /** Fecha o aviso de falhas até surgir uma falha nova ou a seleção mudar. */
+    /**
+     * Refaz a varredura com a seleção atual, a pedido do usuário, como depois de uma falha
+     * passageira de rede. O que o usuário dispensou nos avisos é esquecido: o par que falhar de
+     * novo reaparece no aviso, e é assim que o usuário vê se a nova tentativa resolveu. Com uma
+     * varredura em curso, não faz nada.
+     */
+    fun retryScreening() {
+        if (screeningJob?.isActive == true) return
+        // O LaunchedEffect da tela também dispara com a religada, e a guarda de startScreening
+        // absorve a chamada dele. A chamada direta não depende de a tela estar observando.
+        _shouldRefresh.value = true
+        clearDismissed()
+        startScreening()
+    }
+
+    /**
+     * Fecha o aviso de falhas até surgir uma falha nova, a seleção mudar ou a varredura ser
+     * repetida.
+     */
     fun dismissFailures() {
         _dismissedFailures.value = _screeningFailures.value.toSet()
     }
 
-    /** Fecha o aviso de séries vencidas até surgir um par novo ou a seleção mudar. */
+    /**
+     * Fecha o aviso de séries vencidas até surgir um par novo, a seleção mudar ou a varredura ser
+     * repetida.
+     */
     fun dismissStale() {
         _dismissedStale.value = _stalePairs.value.toSet()
     }
 
-    /** Fecha o aviso de séries sem velas até surgir um par novo ou a seleção mudar. */
+    /**
+     * Fecha o aviso de séries sem velas até surgir um par novo, a seleção mudar ou a varredura ser
+     * repetida.
+     */
     fun dismissEmpty() {
         _dismissedEmpty.value = _emptyPairs.value.toSet()
     }

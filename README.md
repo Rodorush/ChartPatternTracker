@@ -111,6 +111,7 @@ A varredura em três passos e o que ela devolve:
 - Wizard de **três passos**: padrões → ativos → timeframes.
 - Detecção paralela em corrotinas (`Dispatchers.Default`).
 - Resultados com indicação visual de tendência (alta/baixa, continuação/reversão) e estrelas de confiabilidade.
+- O botão de buscar de novo, na barra inferior dos resultados, refaz a varredura com a mesma seleção, como depois de uma falha passageira de rede. O par que falhar de novo volta ao aviso, mesmo que o aviso tenha sido fechado.
 
 ### Visualização de gráfico
 - Gráfico de candlestick interativo (`ChartDetailScreen`).
