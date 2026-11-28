@@ -247,8 +247,8 @@ class ScreeningViewModel(
      */
     fun retryScreening() {
         if (screeningJob?.isActive == true) return
-        // startScreening é chamado direto: o LaunchedEffect da tela não dispara de novo
-        // quando shouldRefresh já está ligado.
+        // O LaunchedEffect da tela também dispara com a religada, e a guarda de startScreening
+        // absorve a chamada dele. A chamada direta não depende de a tela estar observando.
         _shouldRefresh.value = true
         clearDismissed()
         startScreening()
