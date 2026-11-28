@@ -110,6 +110,7 @@
     <string name="dismiss_screening_no_candles">Fechar aviso de pares sem velas</string>
     <string name="screening_stale">Dados salvos, podem estar desatualizados:</string>
     <string name="dismiss_screening_stale">Fechar aviso de dados salvos</string>
+    <string name="retry_screening">Buscar de novo</string>
     <string name="chart_stale_data">Não foi possível atualizar. Exibindo dados salvos, que podem estar desatualizados.</string>
     <string name="verify_email_title">Confirme seu e-mail</string>
     <string name="email_sent_check_inbox">Enviamos um link de confirmação para %1$s. Verifique sua caixa de entrada (e o spam) e clique no link para concluir o cadastro.</string>

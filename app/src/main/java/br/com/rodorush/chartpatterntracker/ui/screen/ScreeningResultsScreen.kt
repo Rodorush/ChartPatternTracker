@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Card
@@ -154,7 +155,16 @@ fun ScreeningResultsScreen(
                             modifier = Modifier.size(32.dp)
                         )
                     }
-                    Spacer(Modifier.size(48.dp))
+                    IconButton(
+                        onClick = { viewModel.retryScreening() },
+                        enabled = !isScreening
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.retry_screening),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
             }
         }

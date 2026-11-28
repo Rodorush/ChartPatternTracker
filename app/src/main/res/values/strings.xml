@@ -109,6 +109,7 @@
     <string name="dismiss_screening_no_candles">Fechar aviso de pares sem velas</string>
     <string name="screening_stale">Dados salvos, podem estar desatualizados:</string>
     <string name="dismiss_screening_stale">Fechar aviso de dados salvos</string>
+    <string name="retry_screening">Buscar de novo</string>
     <string name="chart_stale_data">Não foi possível atualizar. Exibindo dados salvos, que podem estar desatualizados.</string>
     <string name="no_patterns_found">Nenhum padrão encontrado.</string>
     <string name="pattern_display_title">Exibição dos padrões</string>
