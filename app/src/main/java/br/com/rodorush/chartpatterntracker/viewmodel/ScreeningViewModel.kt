@@ -12,11 +12,9 @@ import br.com.rodorush.chartpatterntracker.model.ScreeningResult
 import br.com.rodorush.chartpatterntracker.model.TimeframeItem
 import br.com.rodorush.chartpatterntracker.util.loadImageUrlFromStorage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
@@ -77,8 +75,13 @@ class ScreeningViewModel(
     private val _shouldRefresh = MutableStateFlow(true)
     val shouldRefresh: StateFlow<Boolean> = _shouldRefresh
 
-    private val _isScreening = MutableStateFlow(false)
-    val isScreening: StateFlow<Boolean> = _isScreening
+    private val screening = ExclusiveJob(viewModelScope)
+
+    /**
+     * Ligado desde o [startScreening] até a varredura atual terminar ou ser cancelada. A
+     * varredura cancelada que termina depois de outra começar não o desliga.
+     */
+    val isScreening: StateFlow<Boolean> = screening.running
 
     private val _allPatternsChecked = MutableStateFlow(false)
     val allPatternsChecked: StateFlow<Boolean> = _allPatternsChecked
@@ -88,8 +91,6 @@ class ScreeningViewModel(
 
     private val _allTimeframesChecked = MutableStateFlow(false)
     val allTimeframesChecked: StateFlow<Boolean> = _allTimeframesChecked
-
-    private var screeningJob: Job? = null
 
     private val patternImageCache = ConcurrentHashMap<String, String>()
 
@@ -145,12 +146,12 @@ class ScreeningViewModel(
      *
      * Com uma varredura em curso, a chamada não faz nada: é o que preserva os resultados
      * acumulados quando a tela volta do gráfico ou do Perfil. Mudar a seleção cancela a
-     * varredura em curso, então a que está rodando é sempre a da seleção atual.
+     * varredura em curso, então a que está rodando é sempre a da seleção atual. A varredura
+     * cancelada que ainda não terminou é esperada antes de a nova começar, para não gravar
+     * resultado sobre o da nova.
      */
     fun startScreening() {
-        if (screeningJob?.isActive == true) return
-        screeningJob = viewModelScope.launch {
-            _isScreening.value = true
+        screening.start {
             _screeningResults.value = emptyList()
             _screeningFailures.value = emptyList()
             _stalePairs.value = emptyList()
@@ -158,84 +159,80 @@ class ScreeningViewModel(
             val results = mutableListOf<ScreeningResult>()
             val patterns = _selectedPatterns.value
             val patternIds = patterns.map { it.id }
-            try {
-                for (asset in _selectedAssets.value) {
-                    for (timeframe in _selectedTimeframes.value) {
-                        val scan = try {
-                            withTimeoutOrNull(SCREENING_TIMEOUT_MS) {
-                                chartViewModel.runScreening(
-                                    ticker = asset.ticker,
-                                    range = SCREENING_RANGE,
-                                    interval = timeframe.value,
-                                    patternIds = patternIds
-                                )
-                            } ?: run {
-                                // Rede lenta não chega a falhar: o tempo limite corta a busca
-                                // antes do Room vencido, que vira o recurso aqui.
-                                Log.e(TAG, "Timeout em ${asset.ticker}-${timeframe.value}")
-                                chartViewModel.runStaleScreening(
-                                    ticker = asset.ticker,
-                                    interval = timeframe.value,
-                                    patternIds = patternIds
-                                )
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: IntervalNotInPlanException) {
-                            // Recusa esperada, já registrada no repositório: o par vai para
-                            // as falhas sem virar erro no Crashlytics.
-                            null
-                        } catch (e: Exception) {
-                            Log.e(
-                                TAG,
-                                "Erro durante screening",
-                                e,
-                                "ticker" to asset.ticker,
-                                "timeframe" to timeframe.value
+            for (asset in _selectedAssets.value) {
+                for (timeframe in _selectedTimeframes.value) {
+                    val scan = try {
+                        withTimeoutOrNull(SCREENING_TIMEOUT_MS) {
+                            chartViewModel.runScreening(
+                                ticker = asset.ticker,
+                                range = SCREENING_RANGE,
+                                interval = timeframe.value,
+                                patternIds = patternIds
                             )
-                            null
-                        }
-                        if (scan == null) {
-                            _screeningFailures.update { it + ScreeningPair(asset.ticker, timeframe) }
-                            continue
-                        }
-                        // Sem este aviso, o par sem velas sumiria dos resultados como se não
-                        // tivesse padrão.
-                        if (scan.emptySeries) {
-                            _emptyPairs.update { it + ScreeningPair(asset.ticker, timeframe) }
-                            continue
-                        }
-                        if (scan.stale) {
-                            _stalePairs.update { it + ScreeningPair(asset.ticker, timeframe) }
-                        }
-                        val found = patterns.filter { !scan.patterns[it.id].isNullOrEmpty() }
-                        if (found.isEmpty()) continue
-
-                        for (pattern in found) {
-                            val patternImage = fetchPatternImage(pattern.id)
-
-                            val reliabilityText = pattern.getLocalized("reliability")
-                            val indicationText = pattern.getLocalized("indication")
-                            results.add(
-                                ScreeningResult(
-                                    pattern = pattern,
-                                    asset = asset,
-                                    timeframe = timeframe,
-                                    reliability = convertReliabilityToStars(reliabilityText),
-                                    indication = indicationText,
-                                    indicationIcon = convertIndicationToIcon(indicationText),
-                                    patternImageUrl = patternImage
-                                )
+                        } ?: run {
+                            // Rede lenta não chega a falhar: o tempo limite corta a busca
+                            // antes do Room vencido, que vira o recurso aqui.
+                            Log.e(TAG, "Timeout em ${asset.ticker}-${timeframe.value}")
+                            chartViewModel.runStaleScreening(
+                                ticker = asset.ticker,
+                                interval = timeframe.value,
+                                patternIds = patternIds
                             )
-                            _screeningResults.value = results.toList()
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: IntervalNotInPlanException) {
+                        // Recusa esperada, já registrada no repositório: o par vai para
+                        // as falhas sem virar erro no Crashlytics.
+                        null
+                    } catch (e: Exception) {
+                        Log.e(
+                            TAG,
+                            "Erro durante screening",
+                            e,
+                            "ticker" to asset.ticker,
+                            "timeframe" to timeframe.value
+                        )
+                        null
+                    }
+                    if (scan == null) {
+                        _screeningFailures.update { it + ScreeningPair(asset.ticker, timeframe) }
+                        continue
+                    }
+                    // Sem este aviso, o par sem velas sumiria dos resultados como se não
+                    // tivesse padrão.
+                    if (scan.emptySeries) {
+                        _emptyPairs.update { it + ScreeningPair(asset.ticker, timeframe) }
+                        continue
+                    }
+                    if (scan.stale) {
+                        _stalePairs.update { it + ScreeningPair(asset.ticker, timeframe) }
+                    }
+                    val found = patterns.filter { !scan.patterns[it.id].isNullOrEmpty() }
+                    if (found.isEmpty()) continue
+
+                    for (pattern in found) {
+                        val patternImage = fetchPatternImage(pattern.id)
+
+                        val reliabilityText = pattern.getLocalized("reliability")
+                        val indicationText = pattern.getLocalized("indication")
+                        results.add(
+                            ScreeningResult(
+                                pattern = pattern,
+                                asset = asset,
+                                timeframe = timeframe,
+                                reliability = convertReliabilityToStars(reliabilityText),
+                                indication = indicationText,
+                                indicationIcon = convertIndicationToIcon(indicationText),
+                                patternImageUrl = patternImage
+                            )
+                        )
+                        _screeningResults.value = results.toList()
                     }
                 }
-                // Só a varredura que chega ao fim dispensa a próxima; a cancelada é refeita.
-                _shouldRefresh.value = false
-            } finally {
-                _isScreening.value = false
             }
+            // Só a varredura que chega ao fim dispensa a próxima; a cancelada é refeita.
+            _shouldRefresh.value = false
         }
     }
 
@@ -246,7 +243,7 @@ class ScreeningViewModel(
      * varredura em curso, não faz nada.
      */
     fun retryScreening() {
-        if (screeningJob?.isActive == true) return
+        if (screening.isActive) return
         // O LaunchedEffect da tela também dispara com a religada, e a guarda de startScreening
         // absorve a chamada dele. A chamada direta não depende de a tela estar observando.
         _shouldRefresh.value = true
@@ -283,8 +280,7 @@ class ScreeningViewModel(
      * Home e ao mudar a seleção; abrir o gráfico de um resultado ou o Perfil não cancela.
      */
     fun cancelScreening() {
-        screeningJob?.cancel()
-        _isScreening.value = false
+        screening.cancel()
     }
 
     private fun convertReliabilityToStars(reliability: String): String {
