@@ -49,7 +49,6 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.koin.androidx.compose.koinViewModel
-import java.util.Locale
 
 private const val TAG = "ChartDetailScreen"
 
@@ -75,6 +74,7 @@ fun ChartDetailScreen(
     val coroutineScope = rememberCoroutineScope()
     val patternProvider = LocalPatternProvider.current
     var patternName by remember { mutableStateOf<String?>(null) }
+    val timeframeItem = remember(timeframe) { TimeframeItem.fromValue(timeframe) }
 
     // Gerenciar o botão Back do Android
     BackHandler(enabled = true) {
@@ -83,6 +83,14 @@ fun ChartDetailScreen(
     }
 
     LaunchedEffect(ticker, timeframe, patternId, detectPatterns) {
+        if (timeframeItem == null) {
+            Log.e(
+                TAG,
+                "Tempo gráfico fora da lista: o destaque do padrão não é desenhado",
+                IllegalArgumentException("timeframe desconhecido: $timeframe"),
+                "timeframe" to timeframe
+            )
+        }
         val ids = if (detectPatterns) {
             patternId?.let { listOf(it) } ?: br.com.rodorush.chartpatterntracker.model.pattern.PatternDetectorRegistry.registeredIds()
         } else emptyList()
@@ -104,10 +112,11 @@ fun ChartDetailScreen(
                 } else {
                     patternsData.values.flatten()
                 }
-                val step = timeframeToMillis(timeframe)
+                // Sem a duração da vela, não há como fechar o destaque na largura certa.
+                val step = timeframeItem?.durationMillis
                 val highlightRanges = occurrences.mapNotNull { occ ->
                     val times = occ.candles.map { it.time }.sorted()
-                    if (times.isEmpty()) null else {
+                    if (times.isEmpty() || step == null) null else {
                         val from = times.first()
                         val last = times.last()
                         val to = last + step
@@ -142,9 +151,7 @@ fun ChartDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    val timeframeName = TimeframeItem.availableTimeframes
-                        .firstOrNull { it.value.equals(timeframe, ignoreCase = true) }
-                        ?.let { stringResource(it.nameRes) }
+                    val timeframeName = timeframeItem?.let { stringResource(it.nameRes) }
                         ?: timeframe.uppercase()
                     Column {
                         Text(
@@ -379,18 +386,4 @@ fun List<Candlestick>.toChartPayload(highlights: List<Map<String, Any?>> = empty
     }
     // Escape quotes to safely pass as a single-quoted JS string literal
     return payload.toString().replace("\"", "\\\"")
-}
-
-private fun timeframeToMillis(tf: String): Long = when (tf.lowercase(Locale.getDefault())) {
-    "1m", "1min", "1minuto" -> 60_000L
-    "2m" -> 2 * 60_000L
-    "5m" -> 5 * 60_000L
-    "15m" -> 15 * 60_000L
-    "30m" -> 30 * 60_000L
-    "1h", "1hr", "1hora" -> 60 * 60_000L
-    "4h" -> 4 * 60 * 60_000L
-    "1d", "1dia" -> 24 * 60 * 60_000L
-    "1wk", "1w", "1sem" -> 7 * 24 * 60 * 60_000L
-    "1mo", "1mês", "1mes" -> 30L * 24 * 60 * 60_000L
-    else -> 24 * 60 * 60_000L // fallback
 }
