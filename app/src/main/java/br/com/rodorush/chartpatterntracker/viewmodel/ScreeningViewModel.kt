@@ -12,6 +12,7 @@ import br.com.rodorush.chartpatterntracker.model.ScreeningResult
 import br.com.rodorush.chartpatterntracker.model.TimeframeItem
 import br.com.rodorush.chartpatterntracker.util.loadImageUrlFromStorage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -151,11 +152,13 @@ class ScreeningViewModel(
      * resultado sobre o da nova.
      */
     fun startScreening() {
+        if (screening.isActive) return
+        // Limpa na hora, porque a nova pode ter de esperar a cancelada terminar, e a tela não
+        // pode mostrar nesse meio-tempo o que a cancelada achou.
+        clearScan()
         screening.start {
-            _screeningResults.value = emptyList()
-            _screeningFailures.value = emptyList()
-            _stalePairs.value = emptyList()
-            _emptyPairs.value = emptyList()
+            // De novo depois da espera: a cancelada pode ter gravado algo antes de terminar.
+            clearScan()
             val results = mutableListOf<ScreeningResult>()
             val patterns = _selectedPatterns.value
             val patternIds = patterns.map { it.id }
@@ -231,9 +234,18 @@ class ScreeningViewModel(
                     }
                 }
             }
-            // Só a varredura que chega ao fim dispensa a próxima; a cancelada é refeita.
+            // Só a varredura que chega ao fim dispensa a próxima; a cancelada é refeita, mesmo
+            // que o cancelamento chegue depois do último ponto de suspensão.
+            ensureActive()
             _shouldRefresh.value = false
         }
+    }
+
+    private fun clearScan() {
+        _screeningResults.value = emptyList()
+        _screeningFailures.value = emptyList()
+        _stalePairs.value = emptyList()
+        _emptyPairs.value = emptyList()
     }
 
     /**
