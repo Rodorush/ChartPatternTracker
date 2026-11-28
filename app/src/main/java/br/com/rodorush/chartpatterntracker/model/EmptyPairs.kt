@@ -14,7 +14,12 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * A resposta vazia vale até o próximo fechamento da B3 ([B3Calendar.lastSettlement]), o mesmo
  * prazo da série com velas lida depois do fechamento. Ao contrário da recusa do plano, ela não
- * vale para sempre: o ativo pode voltar a negociar em qualquer pregão.
+ * vale para sempre: o ativo pode voltar a negociar em qualquer pregão. O prazo vale também para
+ * os intradiários, porque a série vazia é de 3 meses sem negócio. O ativo que volta a negociar
+ * no meio do pregão só aparece depois do fechamento.
+ *
+ * Só a lista vazia da função conta como resposta vazia ([parseUpdateCandlesticksResponse]): a
+ * resposta com itens e nenhuma vela válida é falha e não fica registrada.
  */
 internal class EmptyPairs {
     private val answeredAt = ConcurrentHashMap<Pair<String, String>, Long>()

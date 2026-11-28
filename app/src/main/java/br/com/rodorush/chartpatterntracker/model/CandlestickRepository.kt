@@ -101,6 +101,8 @@ class CandlestickRepository(
     /**
      * @param calledAt instante da chamada, em ms epoch. Vira o carimbo da leitura quando a
      * resposta não traz `fetchedAt`.
+     * @throws IllegalStateException quando a resposta não traz lista de velas válidas
+     * ([parseUpdateCandlesticksResponse]).
      */
     private suspend fun callUpdateCandlesticks(
         ticker: String,
@@ -115,31 +117,19 @@ class CandlestickRepository(
         )
         try {
             val result = callable.call(params).await()
-            // A resposta que não é lista é falha, não série vazia: a lista vazia é a do ativo sem
-            // negócios, que o EmptyPairs guarda até o próximo fechamento.
-            val raw = result.data as? List<*>
-                ?: throw IllegalStateException("Resposta da updateCandlesticks sem lista de velas")
-            val data = raw.filterIsInstance<Map<String, Any>>()
-            Log.d(TAG, "updateCandlesticks($ticker,$timeframe): ${data.size} velas recebidas")
-            // O carimbo é o do servidor, o mesmo que a função grava no Firestore: assim o Room
-            // e o Firestore medem a leitura pelo mesmo relógio.
-            val fetchedAt = data.firstNotNullOfOrNull { (it["fetchedAt"] as? Number)?.toLong() } ?: calledAt
-            val candles = data.mapNotNull { map ->
-                try {
-                    Candlestick(
-                        time = (map["time"] as Number).toLong(),
-                        open = (map["open"] as Number).toFloat(),
-                        high = (map["high"] as Number).toFloat(),
-                        low = (map["low"] as Number).toFloat(),
-                        close = (map["close"] as Number).toFloat(),
-                        volume = (map["volume"] as Number?)?.toLong()
-                    )
-                } catch (e: Exception) {
-                    Log.e(TAG, "Erro ao parsear candlestick: ${e.message}", e)
-                    null
-                }
+            val response = parseUpdateCandlesticksResponse(result.data, calledAt)
+            val candles = response.remote.candles
+            Log.d(TAG, "updateCandlesticks($ticker,$timeframe): ${candles.size} velas recebidas")
+            if (response.discarded > 0) {
+                Log.e(
+                    TAG,
+                    "Itens descartados na resposta da updateCandlesticks",
+                    IllegalStateException("${response.discarded} itens sem vela válida, ${candles.size} velas aproveitadas"),
+                    "ticker" to ticker,
+                    "timeframe" to timeframe
+                )
             }
-            return RemoteCandlesticks(candles, fetchedAt)
+            return response.remote
         } catch (e: Exception) {
             if (e is FirebaseFunctionsException && isIntervalNotInPlan(e.code.name, e.details)) {
                 // Sem Throwable, fica só como breadcrumb e não vira não fatal no Crashlytics.
