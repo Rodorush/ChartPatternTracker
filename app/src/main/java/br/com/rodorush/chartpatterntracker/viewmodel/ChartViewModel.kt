@@ -184,7 +184,7 @@ class ChartViewModel(
                         fromBrapi = {
                             Log.d(
                                 TAG,
-                                "Sem série no repositório para $ticker-$interval; fonte direta: " +
+                                "Repositório falhou para $ticker-$interval; fonte direta: " +
                                     _currentSource.value.javaClass.simpleName
                             )
                             _currentSource.value.getHistoricalData(ticker, range, interval)
@@ -285,7 +285,7 @@ class ChartViewModel(
             timeframe = interval,
             fromRepository = { repository.fetchCandlesticks(ticker, interval, range) },
             fromBrapi = {
-                Log.d(TAG, "runScreening($ticker,$interval): sem série no repositório, tentando a Brapi direta")
+                Log.d(TAG, "runScreening($ticker,$interval): repositório falhou, tentando a Brapi direta")
                 _currentSource.value.getHistoricalData(ticker, range, interval)
             },
             fromStaleCache = { repository.cachedCandlesticks(ticker, interval) }

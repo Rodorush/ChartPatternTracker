@@ -22,16 +22,18 @@ data class SeriesLoad(
  * Busca a série de um par nas fontes em ordem: o repositório (Room válido, Firestore e a
  * `updateCandlesticks`), a Brapi direta e, por último, o Room vencido.
  *
- * O Room vencido só é lido quando o repositório falhou: se ele respondeu vazio, o Room não tem
- * a série. A recusa do plano do token da Brapi encerra a busca, porque a Brapi direta recusaria
- * o mesmo intervalo e o Room não tem a série.
+ * A Brapi direta e o Room vencido só entram quando o repositório falhou. Se ele respondeu vazio
+ * sem falha, a resposta é a da Brapi pela função, com o mesmo `range`: a Brapi direta repetiria
+ * a consulta, e o Room não tem a série. A recusa do plano do token da Brapi encerra a busca,
+ * porque a Brapi direta recusaria o mesmo intervalo e o Room não tem a série.
  *
  * @param ticker e [timeframe] identificam o par no log.
- * @param fromRepository série válida do repositório; vazia ou com exceção passa adiante.
+ * @param fromRepository série válida do repositório; com exceção passa adiante, e vazia sem
+ * falha encerra a busca.
  * @param fromBrapi série da Brapi direta; vazia ou com falha passa para o Room vencido.
  * @param fromStaleCache série do Room sem conferir a validade.
- * @return série vazia, com `stale = false`, quando nenhuma fonte tem velas e a Brapi direta
- * respondeu sem falha, mesmo que o repositório tenha falhado.
+ * @return série vazia, com `stale = false`, quando o repositório respondeu vazio sem falha, ou
+ * quando ele falhou, a Brapi direta respondeu sem velas e sem falha e o Room não tem a série.
  * @throws IntervalNotInPlanException quando o repositório recusa o par pelo plano.
  * @throws Exception a falha da Brapi direta, quando o Room também não tem a série.
  */
@@ -55,6 +57,7 @@ internal suspend fun loadSeries(
         emptyList()
     }
     if (cached.isNotEmpty()) return SeriesLoad(cached, stale = false)
+    if (!repositoryFailed) return SeriesLoad(emptyList(), stale = false)
 
     val direct = fromBrapi()
     val directFailure = direct.exceptionOrNull()
@@ -63,7 +66,7 @@ internal suspend fun loadSeries(
     val directCandles = direct.getOrNull().orEmpty()
     if (directCandles.isNotEmpty()) return SeriesLoad(directCandles, stale = false)
 
-    val stale = if (repositoryFailed) readStaleCache(ticker, timeframe, fromStaleCache) else emptyList()
+    val stale = readStaleCache(ticker, timeframe, fromStaleCache)
     if (stale.isNotEmpty()) {
         val message = "Nenhuma fonte respondeu; série vencida do Room para $ticker-$timeframe"
         if (directFailure != null) {
