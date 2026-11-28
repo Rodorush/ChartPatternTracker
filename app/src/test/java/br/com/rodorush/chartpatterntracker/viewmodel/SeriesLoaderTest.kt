@@ -95,6 +95,17 @@ class SeriesLoaderTest {
     }
 
     @Test
+    fun `repositorio vazio sem falha nao chama a Brapi direta`() = runTest {
+        // A resposta vazia da função já é a da Brapi, com o mesmo range.
+        val result = load({ emptyList() }, Result.success(direct), saved)
+
+        assertTrue(result.candles.isEmpty())
+        assertFalse(result.stale)
+        assertEquals(0, brapiCalls)
+        assertEquals(0, cacheCalls)
+    }
+
+    @Test
     fun `falha ao ler o Room vencido relanca a falha da Brapi direta`() = runTest {
         val brapiFailure = IOException("sem rede")
 
