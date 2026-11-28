@@ -16,11 +16,13 @@ class CandlestickRepository(
     private val firestoreService: FirestoreService
 ) {
     private val refusedPairs = RefusedPairs()
+    private val emptyPairs = EmptyPairs()
 
     /**
      * Velas dos últimos 90 dias do par, pelo cache em camadas: o Room, depois o Firestore e,
      * por fim, a `updateCandlesticks`, que consulta a Brapi. Cada camada só serve enquanto
-     * [CandleFreshness.isUpToDate] a der como atualizada.
+     * [CandleFreshness.isUpToDate] a der como atualizada. Quando a função acabou de responder
+     * sem velas, ela não é chamada de novo até o próximo fechamento ([EmptyPairs]).
      *
      * O que chega do Firestore ou da função regrava no Room a vela de mesmo horário: a última
      * vela da série pode ter sido lida em formação, e a versão fechada tem de substituí-la.
@@ -52,7 +54,9 @@ class CandlestickRepository(
                         remote
                     } else {
                         refusedPairs.guard(ticker, timeframe) {
-                            callUpdateCandlesticks(ticker, timeframe, today)
+                            emptyPairs.guard(ticker, timeframe, today) {
+                                callUpdateCandlesticks(ticker, timeframe, today)
+                            }
                         }
                     }
 
@@ -111,7 +115,11 @@ class CandlestickRepository(
         )
         try {
             val result = callable.call(params).await()
-            val data = (result.data as? List<*>)?.filterIsInstance<Map<String, Any>>().orEmpty()
+            // A resposta que não é lista é falha, não série vazia: a lista vazia é a do ativo sem
+            // negócios, que o EmptyPairs guarda até o próximo fechamento.
+            val raw = result.data as? List<*>
+                ?: throw IllegalStateException("Resposta da updateCandlesticks sem lista de velas")
+            val data = raw.filterIsInstance<Map<String, Any>>()
             Log.d(TAG, "updateCandlesticks($ticker,$timeframe): ${data.size} velas recebidas")
             // O carimbo é o do servidor, o mesmo que a função grava no Firestore: assim o Room
             // e o Firestore medem a leitura pelo mesmo relógio.
