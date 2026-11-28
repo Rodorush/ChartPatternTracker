@@ -265,6 +265,8 @@ A série em cache vale enquanto cumprir duas condições, decididas em `model/Ca
 - **Nenhum pregão da B3 abriu depois do período da última vela:** o dia, a semana no `1wk` e o mês no `1mo`. Fim de semana, feriado e o horário antes da abertura não contam, então a vela do último pregão basta e a Cloud Function não é chamada à toa.
 - **Ela foi lida da Brapi depois do último fechamento.** A Brapi devolve a vela do período em andamento, então a série lida com o pregão aberto traz a última vela parcial. Depois do fechamento ela é buscada mais uma vez, e a vela fechada substitui a parcial no Room. Por isso `1wk` e `1mo` também são buscados uma vez por pregão.
 
+A série que a Cloud Function devolve sem velas, a do ativo sem negócios no período, não entra em nenhuma camada. O app lembra o par enquanto está aberto e não chama a função de novo até o próximo fechamento (`model/EmptyPairs.kt`). A Brapi direta também não é consultada, porque repetiria a mesma consulta.
+
 O instante da leitura na Brapi acompanha a vela nas duas camadas: `fetchedAt` no documento do Firestore e `lastUpdated` na linha do Room. O calendário de pregões e a hora do fechamento estão em `model/B3Calendar.kt`.
 
 A lista de ativos da seleção vem do `/quote/list` da Brapi, e a última carga fica num arquivo do aparelho (`brapi_quote_list.json`, em `filesDir`). Sem rede, a seleção de ativos abre com essa lista, e a varredura segue pelas camadas acima. A tela de cotações não usa a cópia, para não mostrar preço velho como atual. O código está em `util/provider/BrapiAssetsProvider.kt`.
