@@ -48,6 +48,14 @@ class TimeframeItemTest {
     }
 
     @Test
+    fun duracaoDoDiarioSemanalEMensal() {
+        val day = 24 * 3_600_000L
+        assertEquals(day, TimeframeItem.fromValue("1d")?.durationMillis)
+        assertEquals(7 * day, TimeframeItem.fromValue("1wk")?.durationMillis)
+        assertEquals(30 * day, TimeframeItem.fromValue("1mo")?.durationMillis)
+    }
+
+    @Test
     fun fromValueAchaCadaItemPeloValor() {
         TimeframeItem.availableTimeframes.forEach { item ->
             assertSame(item, TimeframeItem.fromValue(item.value))
