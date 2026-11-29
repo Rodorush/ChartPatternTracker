@@ -3,6 +3,7 @@ package br.com.rodorush.chartpatterntracker.model
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.ZonedDateTime
 
 /**
@@ -20,11 +21,15 @@ class CandleFreshnessTest {
     private val lastMonthly = brt(2026, 11, 3)
 
     /**
-     * Série lida da Brapi agora mesmo: isola a condição da vela do último pregão, que é a que
-     * estes casos exercitam. A do instante da leitura tem os seus casos no fim do arquivo.
+     * Série lida da Brapi no último fechamento: isola a condição da vela do último pregão, que é
+     * a que estes casos exercitam. A leitura vale pelo fechamento e não é do pregão em andamento,
+     * então o intervalo de releitura não entra. As condições do instante da leitura têm os seus
+     * casos no fim do arquivo.
      */
-    private fun hasLatestCandle(latestCandleTime: Long, now: Long, timeframe: String): Boolean =
-        CandleFreshness.isUpToDate(latestCandleTime, fetchedAt = now, now = now, timeframe = timeframe)
+    private fun hasLatestCandle(latestCandleTime: Long, now: Long, timeframe: String): Boolean {
+        val fetchedAt = B3Calendar.lastSettlement(Instant.ofEpochMilli(now)).toEpochMilli()
+        return CandleFreshness.isUpToDate(latestCandleTime, fetchedAt, now, timeframe)
+    }
 
     private fun assertAllUpToDate(now: Long) {
         assertTrue(hasLatestCandle(lastDaily, now, "1d"))
@@ -135,8 +140,9 @@ class CandleFreshnessTest {
 
     @Test
     fun `intradiario lido com o pregao aberto tambem desatualiza no fechamento`() {
-        val fetchedAt = brt(2026, 11, 13, 16, 30)
+        val fetchedAt = brt(2026, 11, 13, 18, 30)
         assertTrue(CandleFreshness.isUpToDate(lastHourly, fetchedAt, brt(2026, 11, 13, 18, 59), "1h"))
+        assertFalse(CandleFreshness.isUpToDate(lastHourly, fetchedAt, brt(2026, 11, 13, 19, 0), "1h"))
         assertFalse(CandleFreshness.isUpToDate(lastHourly, fetchedAt, brt(2026, 11, 14, 12, 0), "1h"))
     }
 
@@ -164,8 +170,56 @@ class CandleFreshnessTest {
     }
 
     @Test
-    fun `leitura recente nao salva a serie sem a vela do pregao aberto`() {
-        val now = brt(2026, 11, 16, 10, 30)
-        assertFalse(CandleFreshness.isUpToDate(lastDaily, fetchedAt = now, now = now, timeframe = "1d"))
+    fun `leitura do pregao sem a vela do periodo vale 15 min`() {
+        // Segunda 16/11: a Brapi ainda não publicou a vela do dia nem a da semana.
+        val fetchedAt = brt(2026, 11, 16, 10, 30)
+        for ((latest, timeframe) in listOf(lastDaily to "1d", lastWeekly to "1wk")) {
+            assertTrue(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 16, 10, 44), timeframe))
+            assertFalse(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 16, 10, 45), timeframe))
+        }
+    }
+
+    @Test
+    fun `intradiario lido no pregao vale a duracao de uma vela`() {
+        val latest = brt(2026, 11, 17, 10, 0)
+        val fetchedAt = brt(2026, 11, 17, 10, 30)
+        assertTrue(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 17, 11, 29), "1h"))
+        assertFalse(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 17, 11, 30), "1h"))
+        assertTrue(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 17, 10, 59), "30m"))
+        assertFalse(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 17, 11, 0), "30m"))
+    }
+
+    @Test
+    fun `intradiario curto lido no pregao vale 15 min`() {
+        val latest = brt(2026, 11, 17, 10, 25)
+        val fetchedAt = brt(2026, 11, 17, 10, 30)
+        for (timeframe in listOf("1m", "5m", "15m")) {
+            assertTrue(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 17, 10, 44), timeframe))
+            assertFalse(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 17, 10, 45), timeframe))
+        }
+    }
+
+    @Test
+    fun `intradiario do dia lido no pregao desatualiza mesmo com a vela de hoje`() {
+        // Antes, a vela das 10:00 segurava a série 1h até o fechamento.
+        val latest = brt(2026, 11, 17, 10, 0)
+        val fetchedAt = brt(2026, 11, 17, 10, 30)
+        assertFalse(CandleFreshness.isUpToDate(latest, fetchedAt, brt(2026, 11, 17, 15, 0), "1h"))
+    }
+
+    @Test
+    fun `leitura de antes da abertura nao conta como leitura do pregao`() {
+        val fetchedAt = brt(2026, 11, 16, 9, 55)
+        assertTrue(CandleFreshness.isUpToDate(lastHourly, fetchedAt, brt(2026, 11, 16, 9, 59), "1h"))
+        assertFalse(CandleFreshness.isUpToDate(lastHourly, fetchedAt, brt(2026, 11, 16, 10, 5), "1h"))
+        assertFalse(CandleFreshness.isUpToDate(lastDaily, fetchedAt, brt(2026, 11, 16, 10, 5), "1d"))
+    }
+
+    @Test
+    fun `vela diaria do pregao lida nele vale ate o fechamento`() {
+        val today = brt(2026, 11, 17)
+        val fetchedAt = brt(2026, 11, 17, 11, 20)
+        assertTrue(CandleFreshness.isUpToDate(today, fetchedAt, brt(2026, 11, 17, 18, 59), "1d"))
+        assertFalse(CandleFreshness.isUpToDate(today, fetchedAt, brt(2026, 11, 17, 19, 0), "1d"))
     }
 }

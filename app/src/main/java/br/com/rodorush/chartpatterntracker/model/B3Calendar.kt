@@ -59,6 +59,21 @@ internal object B3Calendar {
         return session.atTime(SETTLED_AT).atZone(ZONE).toInstant()
     }
 
+    /**
+     * Abertura do pregão em andamento em [now], ou `null` fora dele. Aqui o pregão vai da
+     * abertura até a hora em que os dados do dia fecham na Brapi ([lastSettlement]), não até o
+     * fim da negociação, que este calendário não conhece.
+     */
+    fun currentSessionStart(now: Instant): Instant? {
+        val local = now.atZone(ZONE)
+        val today = local.toLocalDate()
+        if (!isTradingDay(today)) return null
+        val open = sessionOpen(today)
+        val time = local.toLocalTime()
+        if (time.isBefore(open) || !time.isBefore(SETTLED_AT)) return null
+        return today.atTime(open).atZone(ZONE).toInstant()
+    }
+
     // Termina: nenhum ano tem mais que alguns dias de semana seguidos sem pregão.
     private fun previousTradingDay(date: LocalDate): LocalDate =
         generateSequence(date.minusDays(1)) { it.minusDays(1) }.first { isTradingDay(it) }

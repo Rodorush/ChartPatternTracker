@@ -2,6 +2,7 @@ package br.com.rodorush.chartpatterntracker.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -103,5 +104,25 @@ class B3CalendarTest {
     fun `quarta de cinzas fecha no horario normal`() {
         assertEquals(brt(2026, 2, 13, 19, 0), B3Calendar.lastSettlement(brt(2026, 2, 18, 18, 59)))
         assertEquals(brt(2026, 2, 18, 19, 0), B3Calendar.lastSettlement(brt(2026, 2, 18, 19, 0)))
+    }
+
+    @Test
+    fun `pregao em andamento vai da abertura ao fechamento dos dados`() {
+        assertNull(B3Calendar.currentSessionStart(brt(2026, 11, 16, 9, 59)))
+        assertEquals(brt(2026, 11, 16, 10, 0), B3Calendar.currentSessionStart(brt(2026, 11, 16, 10, 0)))
+        assertEquals(brt(2026, 11, 16, 10, 0), B3Calendar.currentSessionStart(brt(2026, 11, 16, 18, 59)))
+        assertNull(B3Calendar.currentSessionStart(brt(2026, 11, 16, 19, 0)))
+    }
+
+    @Test
+    fun `fim de semana e feriado nao tem pregao em andamento`() {
+        assertNull(B3Calendar.currentSessionStart(brt(2026, 11, 14, 12, 0)))
+        assertNull(B3Calendar.currentSessionStart(brt(2026, 11, 20, 12, 0)))
+    }
+
+    @Test
+    fun `pregao da quarta de cinzas comeca as 13h`() {
+        assertNull(B3Calendar.currentSessionStart(brt(2026, 2, 18, 12, 59)))
+        assertEquals(brt(2026, 2, 18, 13, 0), B3Calendar.currentSessionStart(brt(2026, 2, 18, 13, 0)))
     }
 }
