@@ -208,7 +208,7 @@ br.com.rodorush.chartpatterntracker/
 ├── viewmodel/        AuthenticationViewModel, ChartViewModel, ScreeningViewModel
 ├── model/            Candlestick, CandlestickEntity, PatternItem,
 │                     ScreeningResult, TimeFrameItem, FirestoreService,
-│                     CandlestickRepository, AppDatabase, DatabaseModule
+│                     CandlestickRepository, AppDatabase
 │   └── pattern/      PatternDetector, PatternDetectorRegistry,
 │                     <Padrão>Detector.kt (10 implementações)
 ├── data/             AssetDataSource, BrapiDataSource,
