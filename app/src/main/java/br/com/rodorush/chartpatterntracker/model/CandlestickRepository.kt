@@ -17,6 +17,7 @@ class CandlestickRepository(
 ) {
     private val refusedPairs = RefusedPairs()
     private val emptyPairs = EmptyPairs()
+    private val recentCalls = RecentCalls()
 
     /**
      * Velas dos últimos 90 dias do par, pelo cache em camadas: o Room, depois o Firestore e,
@@ -26,7 +27,9 @@ class CandlestickRepository(
      *
      * A leitura de qualquer usuário conta: durante o pregão, a série que outro usuário leu há
      * menos que o intervalo de releitura vem do Firestore, sem chamar a função, e o intervalo
-     * passa a contar daquela leitura.
+     * passa a contar daquela leitura. Enquanto o app está aberto, a função também não é chamada de
+     * novo para o par que este aparelho leu há menos que o intervalo, contado no relógio dele
+     * ([RecentCalls]).
      *
      * O que chega do Firestore ou da função regrava no Room a vela de mesmo horário: a última
      * vela da série pode ter sido lida em formação, e a versão fechada tem de substituí-la.
@@ -57,9 +60,13 @@ class CandlestickRepository(
                     val fetched = if (remoteUpToDate) {
                         remote
                     } else {
-                        refusedPairs.guard(ticker, timeframe) {
-                            emptyPairs.guard(ticker, timeframe, today) {
-                                callUpdateCandlesticks(ticker, timeframe, today)
+                        // O RecentCalls fica por fora: a série vazia que ele devolve não pode
+                        // chegar ao EmptyPairs, que a lembraria como par sem velas.
+                        recentCalls.guard(ticker, timeframe, today) {
+                            refusedPairs.guard(ticker, timeframe) {
+                                emptyPairs.guard(ticker, timeframe, today) {
+                                    callUpdateCandlesticks(ticker, timeframe, today)
+                                }
                             }
                         }
                     }

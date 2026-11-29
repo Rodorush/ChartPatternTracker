@@ -216,6 +216,16 @@ class CandleFreshnessTest {
     }
 
     @Test
+    fun `carimbo a frente do relogio do aparelho nao conta pelo intervalo`() {
+        // Aparelho 20 min atrasado: a leitura do servidor parece feita no futuro. Quem segura o
+        // par nesse caso é o RecentCalls, no relógio do aparelho.
+        val now = brt(2026, 11, 17, 10, 30)
+        val fetchedAt = now + 20 * 60_000L
+        assertFalse(CandleFreshness.isUpToDate(brt(2026, 11, 17, 10, 0), fetchedAt, now, "1h"))
+        assertFalse(CandleFreshness.isUpToDate(lastDaily, fetchedAt, now, "1d"))
+    }
+
+    @Test
     fun `vela diaria do pregao lida nele vale ate o fechamento`() {
         val today = brt(2026, 11, 17)
         val fetchedAt = brt(2026, 11, 17, 11, 20)

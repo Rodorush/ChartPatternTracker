@@ -21,8 +21,9 @@ import java.time.temporal.TemporalAdjusters
  * cota diária: a Brapi publica a vela diária cerca de 1h10 depois da abertura, e o ativo sem
  * negócio não ganha vela. Passado o intervalo, o intradiário é lido de novo, para ganhar as
  * velas novas do dia. O intervalo conta do carimbo da função, que é a hora do servidor, até o
- * relógio do aparelho, e supõe os dois acertados, como ficam com a data e hora automáticas. Com
- * o relógio adiantado além do intervalo, o par voltaria a ser lido em toda busca.
+ * relógio do aparelho. Com os dois desencontrados, o carimbo à frente do aparelho não conta, e o
+ * aparelho adiantado vê o intervalo vencer antes; nos dois casos, quem segura o par enquanto o app
+ * está aberto é o [RecentCalls], que conta só no relógio do aparelho.
  *
  * No mais, a série vale enquanto nenhum pregão da B3 abriu depois do período da última vela:
  * a semana no `1wk`, o mês no `1mo` e o dia nos demais, intradiários inclusive, fora do pregão.
@@ -45,16 +46,25 @@ internal object CandleFreshness {
     fun isUpToDate(latestCandleTime: Long, fetchedAt: Long, now: Long, timeframe: String): Boolean {
         val nowInstant = Instant.ofEpochMilli(now)
         if (fetchedAt < B3Calendar.lastSettlement(nowInstant).toEpochMilli()) return false
-        val intradayDuration = intradayDuration(timeframe)
-        val sessionStart = B3Calendar.currentSessionStart(nowInstant)?.toEpochMilli()
-        if (sessionStart != null) {
-            val rereadInterval = maxOf(intradayDuration ?: 0L, MIN_REREAD_MS)
-            if (fetchedAt >= sessionStart && now - fetchedAt < rereadInterval) return true
-            if (intradayDuration != null) return false
-        }
+        if (isWithinReread(fetchedAt, now, timeframe)) return true
+        if (intradayDuration(timeframe) != null && B3Calendar.currentSessionStart(nowInstant) != null) return false
         val candleDay = Instant.ofEpochMilli(latestCandleTime).atZone(B3Calendar.ZONE).toLocalDate()
         val lastSession = B3Calendar.lastOpenedSession(nowInstant)
         return !periodStart(candleDay, timeframe).isBefore(periodStart(lastSession, timeframe))
+    }
+
+    /**
+     * Se a leitura feita em [readAt] ainda segura a série em [now] pelo intervalo de releitura:
+     * durante o pregão, feita nele há menos que o intervalo do [timeframe]. Fora do pregão, e com
+     * [readAt] depois de [now], `false`.
+     *
+     * @param readAt instante da leitura, em ms epoch.
+     * @param now instante atual, em ms epoch.
+     */
+    fun isWithinReread(readAt: Long, now: Long, timeframe: String): Boolean {
+        val sessionStart = B3Calendar.currentSessionStart(Instant.ofEpochMilli(now))?.toEpochMilli() ?: return false
+        val rereadInterval = maxOf(intradayDuration(timeframe) ?: 0L, MIN_REREAD_MS)
+        return readAt >= sessionStart && now - readAt in 0L until rereadInterval
     }
 
     /** Duração da vela de [timeframe] quando é menor que um dia; `null` no 1d, 1wk, 1mo e no desconhecido. */
