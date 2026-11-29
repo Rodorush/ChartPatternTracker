@@ -5,7 +5,7 @@ const axios = require("axios");
 const {findInvalidField} = require("./validation");
 const {consumeQuota} = require("./rateLimit");
 const {PLAN_INTERVAL_REASON, isIntervalNotInPlan} = require("./brapiError");
-const {toCandlesticks} = require("./candles");
+const {toCandlesticks, findStaleDocs} = require("./candles");
 
 admin.initializeApp();
 
@@ -36,11 +36,40 @@ async function reserveCall(uid) {
 }
 
 /**
+ * Documentos da série gravados do horário da primeira vela da resposta em
+ * diante que a resposta não trouxe de novo. A consulta lê só o campo `time`,
+ * mas cada documento da janela conta como uma leitura.
+ *
+ * @param {Object} series subcoleção `candlesticks/{ticker}/{timeframe}`.
+ * @param {Array<Object>} candlesticks velas da resposta, não vazia.
+ * @return {Promise<Array<{ref: Object, time: number}>>} os documentos a
+ * apagar.
+ */
+async function findStaleInWindow(series, candlesticks) {
+  const windowStart = candlesticks.reduce(
+      (min, candle) => Math.min(min, candle.time), Infinity);
+  const snapshot = await series
+      .where("time", ">=", windowStart)
+      .select("time")
+      .get();
+  const existing = snapshot.docs.map((doc) => ({
+    ref: doc.ref,
+    time: doc.get("time"),
+  }));
+  return findStaleDocs(existing, candlesticks);
+}
+
+/**
  * Busca na Brapi as velas dos últimos 3 meses de um ativo, grava em
  * `candlesticks/{ticker}/{timeframe}` e devolve a lista ao app. Cada vela
  * leva `fetchedAt`, o instante da consulta (`candles.js`): a Brapi devolve a
  * vela do período em andamento, e a chamada regrava os 3 meses, então só a
  * última vela da série pode estar parcial.
+ *
+ * A resposta substitui no Firestore a janela que cobre, da primeira vela em
+ * diante: os documentos que a Brapi não devolveu de novo são apagados no
+ * mesmo batch (`findStaleDocs`), como a vela das 17:00 que ela retira na
+ * abertura do pregão seguinte. A resposta sem velas não grava nem apaga nada.
  *
  * Só atende usuário logado e só aceita `ticker` e `timeframe` válidos
  * (ver `validation.js`). Cada usuário tem uma cota diária de chamadas
@@ -97,21 +126,25 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
     const history = response.data.results[0].historicalDataPrice;
     const candlesticks = toCandlesticks(history, fetchedAt);
 
+    const series = admin.firestore()
+        .collection("candlesticks")
+        .doc(ticker)
+        .collection(timeframe);
+    const stale = candlesticks.length === 0 ? [] :
+      await findStaleInWindow(series, candlesticks);
+
     const batch = admin.firestore().batch();
     candlesticks.forEach((candle) => {
-      const docRef = admin.firestore()
-          .collection("candlesticks")
-          .doc(ticker)
-          .collection(timeframe)
-          .doc(candle.time.toString());
-      batch.set(docRef, candle);
+      batch.set(series.doc(candle.time.toString()), candle);
     });
+    stale.forEach((doc) => batch.delete(doc.ref));
     await batch.commit();
 
     logger.info("Velas gravadas", {
       ticker,
       timeframe,
       total: candlesticks.length,
+      apagadas: stale.length,
     });
     return candlesticks;
   } catch (error) {

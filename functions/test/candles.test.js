@@ -1,6 +1,6 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {toCandlesticks} = require("../candles");
+const {toCandlesticks, findStaleDocs} = require("../candles");
 
 const FETCHED_AT = Date.parse("2026-11-16T21:30:00Z");
 
@@ -40,4 +40,34 @@ test("leva só os campos que o app lê", () => {
 
 test("histórico vazio devolve lista vazia", () => {
   assert.deepEqual(toCandlesticks([], FETCHED_AT), []);
+});
+
+// Velas 1h de PETR4 em Brasília: na sexta 27/11/2026, depois do fechamento, a
+// Brapi devolvia a vela das 17:00; na segunda, ela já não vem.
+const FRI_16H = Date.parse("2026-11-27T16:00:00-03:00");
+const FRI_17H = Date.parse("2026-11-27T17:00:00-03:00");
+const MON_10H = Date.parse("2026-11-30T10:00:00-03:00");
+
+test("apaga a vela que a resposta não trouxe de novo", () => {
+  const existing = [
+    {ref: "16h", time: FRI_16H},
+    {ref: "17h", time: FRI_17H},
+  ];
+  const response = [{time: FRI_16H}, {time: MON_10H}];
+  assert.deepEqual(findStaleDocs(existing, response), [
+    {ref: "17h", time: FRI_17H},
+  ]);
+});
+
+test("mantém as velas que voltaram na resposta", () => {
+  const existing = [
+    {ref: "16h", time: FRI_16H},
+    {ref: "17h", time: FRI_17H},
+  ];
+  const response = [{time: FRI_16H}, {time: FRI_17H}];
+  assert.deepEqual(findStaleDocs(existing, response), []);
+});
+
+test("sem documentos gravados não há o que apagar", () => {
+  assert.deepEqual(findStaleDocs([], [{time: FRI_16H}]), []);
 });
