@@ -78,6 +78,15 @@ class RecentCallsTest {
     }
 
     @Test
+    fun `chamada de antes da abertura nao segura o par`() = runTest {
+        // 10 min cabem no intervalo do 1h, mas a chamada das 9:55 não é deste pregão.
+        fetch(brt(2026, 12, 1, 9, 55), timeframe = "1h")
+        fetch(brt(2026, 12, 1, 10, 5), timeframe = "1h")
+
+        assertEquals(2, calls)
+    }
+
+    @Test
     fun `fora do pregao a funcao sempre e chamada`() = runTest {
         fetch(brt(2026, 11, 28, 10, 0))
         fetch(brt(2026, 11, 28, 10, 1))
