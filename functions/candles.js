@@ -26,23 +26,44 @@ function toCandlesticks(history, fetchedAt) {
 }
 
 /**
+ * Início da janela que a resposta cobre: o menor `time` válido entre as velas,
+ * em ms epoch. Item sem data válida (`time` 0 ou `NaN`) não conta, para não
+ * alargar a janela até o começo da série.
+ *
+ * @param {Array<Object>} candlesticks velas da resposta (`toCandlesticks`).
+ * @return {?number} o início da janela, ou `null` sem nenhuma vela válida.
+ */
+function findWindowStart(candlesticks) {
+  const times = candlesticks
+      .map((candle) => candle.time)
+      .filter((time) => Number.isFinite(time) && time > 0);
+  return times.length === 0 ? null : Math.min(...times);
+}
+
+/**
  * Documentos da série no Firestore que a resposta da Brapi não trouxe de
  * novo, para a `updateCandlesticks` apagá-los. A Brapi pode retirar uma vela
  * que já devolveu: no intradiário, depois do fechamento, ela devolve uma vela
  * das 17:00 com os quatro preços iguais ao fechamento e volume 0, e a retira
- * quando o pregão seguinte começa. Sem a remoção, essa vela ficaria para
- * sempre no meio da série.
+ * no pregão seguinte. Sem a remoção, essa vela ficaria para sempre no meio da
+ * série.
  *
- * @param {Array<{time: number}>} existing documentos já gravados na janela da
- * resposta, do horário da primeira vela dela em diante, com `time` em ms
- * epoch. Os demais campos voltam como vieram.
+ * Documento gravado por uma leitura igual ou mais nova que esta fica: é o de
+ * uma chamada simultânea para o mesmo par, que terminou antes e pode ter
+ * trazido uma vela que esta leitura ainda não viu.
+ *
+ * @param {Array<{time: number, fetchedAt: ?number}>} existing documentos já
+ * gravados na janela da resposta, com `time` e `fetchedAt` em ms epoch. Os
+ * demais campos voltam como vieram.
  * @param {Array<Object>} candlesticks velas da resposta (`toCandlesticks`).
- * @return {Array<Object>} os itens de `existing` cujo `time` não está entre
- * as velas da resposta.
+ * @param {number} fetchedAt instante da consulta desta chamada à Brapi.
+ * @return {Array<Object>} os itens de `existing` que a resposta não trouxe e
+ * que vieram de uma leitura mais antiga que esta, ou sem carimbo.
  */
-function findStaleDocs(existing, candlesticks) {
+function findStaleDocs(existing, candlesticks, fetchedAt) {
   const returned = new Set(candlesticks.map((candle) => candle.time));
-  return existing.filter((doc) => !returned.has(doc.time));
+  return existing.filter((doc) =>
+    !returned.has(doc.time) && !(doc.fetchedAt >= fetchedAt));
 }
 
-module.exports = {toCandlesticks, findStaleDocs};
+module.exports = {toCandlesticks, findWindowStart, findStaleDocs};

@@ -5,7 +5,11 @@ const axios = require("axios");
 const {findInvalidField} = require("./validation");
 const {consumeQuota} = require("./rateLimit");
 const {PLAN_INTERVAL_REASON, isIntervalNotInPlan} = require("./brapiError");
-const {toCandlesticks, findStaleDocs} = require("./candles");
+const {
+  toCandlesticks,
+  findWindowStart,
+  findStaleDocs,
+} = require("./candles");
 
 admin.initializeApp();
 
@@ -37,26 +41,28 @@ async function reserveCall(uid) {
 
 /**
  * Documentos da série gravados do horário da primeira vela da resposta em
- * diante que a resposta não trouxe de novo. A consulta lê só o campo `time`,
- * mas cada documento da janela conta como uma leitura.
+ * diante que a resposta não trouxe de novo (`findStaleDocs`). A consulta lê só
+ * `time` e `fetchedAt`, mas cada documento da janela conta como uma leitura.
  *
  * @param {Object} series subcoleção `candlesticks/{ticker}/{timeframe}`.
- * @param {Array<Object>} candlesticks velas da resposta, não vazia.
+ * @param {Array<Object>} candlesticks velas da resposta.
+ * @param {number} fetchedAt instante da consulta desta chamada à Brapi.
  * @return {Promise<Array<{ref: Object, time: number}>>} os documentos a
- * apagar.
+ * apagar; nenhum quando a resposta não tem vela com data válida.
  */
-async function findStaleInWindow(series, candlesticks) {
-  const windowStart = candlesticks.reduce(
-      (min, candle) => Math.min(min, candle.time), Infinity);
+async function findStaleInWindow(series, candlesticks, fetchedAt) {
+  const windowStart = findWindowStart(candlesticks);
+  if (windowStart === null) return [];
   const snapshot = await series
       .where("time", ">=", windowStart)
-      .select("time")
+      .select("time", "fetchedAt")
       .get();
   const existing = snapshot.docs.map((doc) => ({
     ref: doc.ref,
     time: doc.get("time"),
+    fetchedAt: doc.get("fetchedAt"),
   }));
-  return findStaleDocs(existing, candlesticks);
+  return findStaleDocs(existing, candlesticks, fetchedAt);
 }
 
 /**
@@ -68,8 +74,9 @@ async function findStaleInWindow(series, candlesticks) {
  *
  * A resposta substitui no Firestore a janela que cobre, da primeira vela em
  * diante: os documentos que a Brapi não devolveu de novo são apagados no
- * mesmo batch (`findStaleDocs`), como a vela das 17:00 que ela retira na
- * abertura do pregão seguinte. A resposta sem velas não grava nem apaga nada.
+ * mesmo batch (`findStaleDocs`), como a vela das 17:00 que ela retira no
+ * pregão seguinte. O documento gravado por uma chamada mais nova fica. A
+ * resposta sem velas não grava nem apaga nada.
  *
  * Só atende usuário logado e só aceita `ticker` e `timeframe` válidos
  * (ver `validation.js`). Cada usuário tem uma cota diária de chamadas
@@ -130,8 +137,7 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
         .collection("candlesticks")
         .doc(ticker)
         .collection(timeframe);
-    const stale = candlesticks.length === 0 ? [] :
-      await findStaleInWindow(series, candlesticks);
+    const stale = await findStaleInWindow(series, candlesticks, fetchedAt);
 
     const batch = admin.firestore().batch();
     candlesticks.forEach((candle) => {
