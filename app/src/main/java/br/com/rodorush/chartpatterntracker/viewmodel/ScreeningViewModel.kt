@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
 
 class ScreeningViewModel(
     private val chartViewModel: ChartViewModel
@@ -93,12 +92,13 @@ class ScreeningViewModel(
     private val _allTimeframesChecked = MutableStateFlow(false)
     val allTimeframesChecked: StateFlow<Boolean> = _allTimeframesChecked
 
-    private val patternImageCache = ConcurrentHashMap<String, String>()
+    private val patternImages = PatternImageUrls(viewModelScope, ::loadImageUrlFromStorage)
 
-    private suspend fun fetchPatternImage(patternId: String): String? {
-        patternImageCache[patternId]?.let { return it }
-        return loadImageUrlFromStorage(patternId)?.also { patternImageCache[patternId] = it }
-    }
+    /**
+     * URL da imagem de cada padrão achado, por id do padrão. A varredura não espera a imagem: o
+     * resultado sai sem ela, e a tela a mostra quando a URL chegar aqui.
+     */
+    val patternImageUrls: StateFlow<Map<String, String>> = patternImages.urls
 
     // As três atualizações de seleção cancelam a varredura em curso: ela foi lançada com a
     // seleção anterior e, sem isso, startScreening a manteria no lugar da nova.
@@ -215,7 +215,7 @@ class ScreeningViewModel(
                     if (found.isEmpty()) continue
 
                     for (pattern in found) {
-                        val patternImage = fetchPatternImage(pattern.id)
+                        patternImages.request(pattern.id)
 
                         val reliabilityText = pattern.getLocalized("reliability")
                         val indicationText = pattern.getLocalized("indication")
@@ -226,8 +226,7 @@ class ScreeningViewModel(
                                 timeframe = timeframe,
                                 reliability = convertReliabilityToStars(reliabilityText),
                                 indication = indicationText,
-                                indicationIcon = convertIndicationToIcon(indicationText),
-                                patternImageUrl = patternImage
+                                indicationIcon = convertIndicationToIcon(indicationText)
                             )
                         )
                         _screeningResults.value = results.toList()

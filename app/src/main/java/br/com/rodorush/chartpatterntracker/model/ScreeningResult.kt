@@ -6,6 +6,5 @@ data class ScreeningResult(
     val timeframe: TimeframeItem,
     val reliability: String,
     val indication: String,
-    val indicationIcon: Int,
-    val patternImageUrl: String? = null
+    val indicationIcon: Int
 )
