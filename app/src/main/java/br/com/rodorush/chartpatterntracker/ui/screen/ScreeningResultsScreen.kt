@@ -73,6 +73,7 @@ fun ScreeningResultsScreen(
 ) {
     Log.d(TAG, "Tela ScreeningResultsScreen carregada")
     val screeningResults by viewModel.screeningResults.collectAsState()
+    val patternImageUrls by viewModel.patternImageUrls.collectAsState()
     val screeningFailures by viewModel.screeningFailures.collectAsState()
     val dismissedFailures by viewModel.dismissedFailures.collectAsState()
     val stalePairs by viewModel.stalePairs.collectAsState()
@@ -255,10 +256,14 @@ fun ScreeningResultsScreen(
                             ) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(LocalContext.current)
-                                        .data(result.patternImageUrl)
+                                        .data(patternImageUrls[result.pattern.id])
                                         .crossfade(true)
                                         .build(),
                                     placeholder = painterResource(id = R.drawable.castical_64px),
+                                    // URL ainda não resolvida, ou imagem que não baixou: o ícone
+                                    // fica no lugar.
+                                    fallback = painterResource(id = R.drawable.castical_64px),
+                                    error = painterResource(id = R.drawable.castical_64px),
                                     contentDescription = stringResource(R.string.pattern_description),
                                     modifier = Modifier.size(60.dp)
                                 )
