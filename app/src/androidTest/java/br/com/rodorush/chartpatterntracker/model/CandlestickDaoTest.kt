@@ -14,7 +14,8 @@ import org.junit.runner.RunWith
  * Cache local no SQLite do aparelho, com o banco em memória. Durante o pregão, o intervalo de
  * releitura do [CandleFreshness] conta a partir de [CandlestickDao.getLastFetchTime]. A função
  * devolve sempre os 3 meses, então a leitura que não trouxe vela nova tem de regravar o carimbo
- * das velas que já estavam no Room. Sem isso, o par chamaria a função em toda busca.
+ * das velas que já estavam no Room. Sem isso, o par chamaria a função em toda busca. A resposta
+ * também tira do Room a vela que a Brapi deixou de devolver ([CandlestickDao.replaceFrom]).
  *
  * Os nomes usam `_` porque o Android só aceita espaço em nome de método a partir da API 30.
  */
@@ -73,5 +74,36 @@ class CandlestickDaoTest {
         assertEquals(1_000L, dao.getLastFetchTime("PETR4", "1d"))
         assertEquals(2_000L, dao.getLastFetchTime("PETR4", "1h"))
         assertEquals(3_000L, dao.getLastFetchTime("VALE3", "1d"))
+    }
+
+    @Test
+    fun substituicao_apaga_a_vela_que_a_brapi_deixou_de_devolver() = runBlocking {
+        // Na sexta depois do fechamento, a série termina na vela das 17:00; na segunda, a
+        // resposta vem sem ela e com a vela nova.
+        val friday = candles + candles.last().copy(time = 4 * day, open = 11f, high = 11f, low = 11f, close = 11f, volume = 0L)
+        dao.insertAll(friday.toEntities("PETR4", "1h", lastUpdated = 1_000L))
+        val monday = candles + candles.last().copy(time = 5 * day)
+
+        dao.replaceFrom("PETR4", "1h", monday.first().time, monday.toEntities("PETR4", "1h", lastUpdated = 2_000L))
+
+        val stored = dao.getCandlesticks("PETR4", "1h", 0)
+        assertEquals(monday.map { it.time }, stored.map { it.time })
+        assertEquals(listOf(2_000L), stored.map { it.lastUpdated }.distinct())
+    }
+
+    @Test
+    fun substituicao_preserva_velas_antes_da_janela_e_outros_pares() = runBlocking {
+        dao.insertAll(candles.toEntities("PETR4", "1h", lastUpdated = 1_000L))
+        dao.insertAll(candles.toEntities("PETR4", "1d", lastUpdated = 1_000L))
+        dao.insertAll(candles.toEntities("VALE3", "1h", lastUpdated = 1_000L))
+        val window = candles.drop(1)
+
+        dao.replaceFrom("PETR4", "1h", window.first().time, window.toEntities("PETR4", "1h", lastUpdated = 2_000L))
+
+        val stored = dao.getCandlesticks("PETR4", "1h", 0)
+        assertEquals(candles.map { it.time }, stored.map { it.time })
+        assertEquals(listOf(1_000L, 2_000L, 2_000L), stored.map { it.lastUpdated })
+        assertEquals(candles.map { it.time }, dao.getCandlesticks("PETR4", "1d", 0).map { it.time })
+        assertEquals(candles.map { it.time }, dao.getCandlesticks("VALE3", "1h", 0).map { it.time })
     }
 }

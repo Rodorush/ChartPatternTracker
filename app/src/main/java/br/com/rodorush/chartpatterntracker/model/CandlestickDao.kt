@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 
 @Dao
 interface CandlestickDao {
@@ -26,4 +27,21 @@ interface CandlestickDao {
 
     @Query("DELETE FROM candlesticks WHERE ticker = :ticker AND timeframe = :timeframe AND time < :threshold")
     suspend fun deleteOld(ticker: String, timeframe: String, threshold: Long)
+
+    @Query("DELETE FROM candlesticks WHERE ticker = :ticker AND timeframe = :timeframe AND time >= :from")
+    suspend fun deleteFrom(ticker: String, timeframe: String, from: Long)
+
+    /**
+     * Troca as velas do par a partir de [from] pelas de [candlesticks], numa transação. A vela
+     * de mesmo horário é regravada, e a que não está na lista sai: a Brapi retira velas que já
+     * devolveu, como a das 17:00 que o intradiário traz depois do fechamento e perde na abertura
+     * do pregão seguinte. As velas anteriores a [from] ficam.
+     *
+     * @param from início do trecho que a resposta cobre, em ms epoch.
+     */
+    @Transaction
+    suspend fun replaceFrom(ticker: String, timeframe: String, from: Long, candlesticks: List<CandlestickEntity>) {
+        deleteFrom(ticker, timeframe, from)
+        insertAll(candlesticks)
+    }
 }

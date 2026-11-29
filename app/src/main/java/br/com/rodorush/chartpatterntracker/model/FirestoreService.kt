@@ -59,8 +59,8 @@ class FirestoreService(
             }
         }
         // O maior, e não o do último documento: a chamada à função regrava todas as velas que
-        // a Brapi ainda devolve, e o que ficou com carimbo antigo é vela que ela deixou de
-        // devolver.
+        // a Brapi ainda devolve e apaga as que ela deixou de devolver, mas os documentos gravados
+        // antes dessa remoção ainda podem estar lá com o carimbo antigo.
         val fetchedAt = snapshot.documents.maxOfOrNull { (it.get("fetchedAt") as? Number)?.toLong() ?: 0L } ?: 0L
         return RemoteCandlesticks(candles, fetchedAt)
     }
