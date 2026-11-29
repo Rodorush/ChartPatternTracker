@@ -20,7 +20,9 @@ import java.time.temporal.TemporalAdjusters
  * leitura não trouxe a vela do dia chamaria a função em toda busca, e cada chamada desconta 1 da
  * cota diária: a Brapi publica a vela diária cerca de 1h10 depois da abertura, e o ativo sem
  * negócio não ganha vela. Passado o intervalo, o intradiário é lido de novo, para ganhar as
- * velas novas do dia.
+ * velas novas do dia. O intervalo conta do carimbo da função, que é a hora do servidor, até o
+ * relógio do aparelho, e supõe os dois acertados, como ficam com a data e hora automáticas. Com
+ * o relógio adiantado além do intervalo, o par voltaria a ser lido em toda busca.
  *
  * No mais, a série vale enquanto nenhum pregão da B3 abriu depois do período da última vela:
  * a semana no `1wk`, o mês no `1mo` e o dia nos demais, intradiários inclusive, fora do pregão.

@@ -24,6 +24,10 @@ class CandlestickRepository(
      * [CandleFreshness.isUpToDate] a der como atualizada. Quando a função acabou de responder
      * sem velas, ela não é chamada de novo até o próximo fechamento ([EmptyPairs]).
      *
+     * A leitura de qualquer usuário conta: durante o pregão, a série que outro usuário leu há
+     * menos que o intervalo de releitura vem do Firestore, sem chamar a função, e o intervalo
+     * passa a contar daquela leitura.
+     *
      * O que chega do Firestore ou da função regrava no Room a vela de mesmo horário: a última
      * vela da série pode ter sido lida em formação, e a versão fechada tem de substituí-la.
      * Cada vela vai para o Room com o instante em que a função a leu da Brapi.
