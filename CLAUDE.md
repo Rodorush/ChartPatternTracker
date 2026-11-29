@@ -21,7 +21,7 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 - Serviço Firestore: `model/FirestoreService.kt`
 - ViewModels: `viewmodel/{Authentication,Chart,Screening}ViewModel.kt`
 - Telas: `ui/screen/`
-- DI: `di/AppModule.kt` + `model/DatabaseModule.kt`
+- DI: `di/AppModule.kt`, que também cria o único banco Room (`chart_pattern_db`)
 - Providers (CompositionLocal — em rota para Koin via REFACT-05): `util/provider/`
 - Strings i18n: `app/src/main/res/values{,-pt-rBR,-en-rUS,-es-rES}/strings.xml`
 - Cloud Function: `functions/updateCandlesticks.js`, exportada por `functions/index.js`
