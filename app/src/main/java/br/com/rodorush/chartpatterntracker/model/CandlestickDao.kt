@@ -28,20 +28,29 @@ interface CandlestickDao {
     @Query("DELETE FROM candlesticks WHERE ticker = :ticker AND timeframe = :timeframe AND time < :threshold")
     suspend fun deleteOld(ticker: String, timeframe: String, threshold: Long)
 
-    @Query("DELETE FROM candlesticks WHERE ticker = :ticker AND timeframe = :timeframe AND time >= :from")
-    suspend fun deleteFrom(ticker: String, timeframe: String, from: Long)
+    @Query("DELETE FROM candlesticks WHERE ticker = :ticker AND timeframe = :timeframe AND time >= :from AND lastUpdated < :readAt")
+    suspend fun deleteReadBefore(ticker: String, timeframe: String, from: Long, readAt: Long)
 
     /**
      * Troca as velas do par a partir de [from] pelas de [candlesticks], numa transação. A vela
      * de mesmo horário é regravada, e a que não está na lista sai: a Brapi retira velas que já
-     * devolveu, como a das 17:00 que o intradiário traz depois do fechamento e perde na abertura
-     * do pregão seguinte. As velas anteriores a [from] ficam.
+     * devolveu, como a das 17:00 que o intradiário traz depois do fechamento e deixa de trazer
+     * no pregão seguinte. Ficam as velas anteriores a [from] e as lidas da Brapi depois de
+     * [readAt], que vêm de uma busca simultânea do mesmo par terminada antes desta.
      *
      * @param from início do trecho que a resposta cobre, em ms epoch.
+     * @param readAt instante em que a função leu a resposta da Brapi, em ms epoch, como em
+     * [CandlestickEntity.lastUpdated].
      */
     @Transaction
-    suspend fun replaceFrom(ticker: String, timeframe: String, from: Long, candlesticks: List<CandlestickEntity>) {
-        deleteFrom(ticker, timeframe, from)
+    suspend fun replaceFrom(
+        ticker: String,
+        timeframe: String,
+        from: Long,
+        readAt: Long,
+        candlesticks: List<CandlestickEntity>
+    ) {
+        deleteReadBefore(ticker, timeframe, from, readAt)
         insertAll(candlesticks)
     }
 }

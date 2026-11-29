@@ -35,9 +35,11 @@ class CandlestickRepository(
      * cobre ([CandlestickDao.replaceFrom]): a vela de mesmo horário é regravada, porque a última
      * pode ter sido lida em formação e a versão fechada tem de substituí-la, e a que não veio de
      * novo sai, como a vela das 17:00 que a Brapi devolve no intradiário depois do fechamento e
-     * retira na abertura seguinte. A resposta da função cobre a janela inteira; a do Firestore,
-     * da última vela do Room em diante. Cada vela vai para o Room com o instante em que a função
-     * a leu da Brapi.
+     * retira no pregão seguinte. A resposta da função cobre a janela inteira; a do Firestore,
+     * da última vela do Room em diante, então a vela que ficou antes da última só sai numa
+     * leitura pela função. A vela lida por uma busca simultânea mais nova fica, e a resposta com
+     * item inválido só regrava, sem apagar. Cada vela vai para o Room com o instante em que a
+     * função a leu da Brapi.
      *
      * @param range não é usado: a função busca sempre 3 meses.
      * @throws IntervalNotInPlanException quando o plano do token da Brapi recusa o par.
@@ -76,14 +78,15 @@ class CandlestickRepository(
                     }
 
                     if (fetched.candles.isNotEmpty()) {
-                        // A função traz a janela inteira; a consulta ao Firestore começa em latest.
-                        val windowStart = if (remoteUpToDate) latest else fetched.candles.minOf { it.time }
-                        dao.replaceFrom(
-                            ticker,
-                            timeframe,
-                            windowStart,
-                            fetched.candles.toEntities(ticker, timeframe, fetched.fetchedAt)
-                        )
+                        val entities = fetched.candles.toEntities(ticker, timeframe, fetched.fetchedAt)
+                        if (fetched.complete) {
+                            // A função traz a janela inteira; a consulta ao Firestore começa em latest.
+                            val windowStart = if (remoteUpToDate) latest else fetched.candles.minOf { it.time }
+                            dao.replaceFrom(ticker, timeframe, windowStart, fetched.fetchedAt, entities)
+                        } else {
+                            // O item inválido pode ser uma vela que o Room tem boa: só regrava.
+                            dao.insertAll(entities)
+                        }
                     }
 
                     val finalCandlesticks = dao.getCandlesticks(ticker, timeframe, threeMonthsAgo).toCandlesticks()

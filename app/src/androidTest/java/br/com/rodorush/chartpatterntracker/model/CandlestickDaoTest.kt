@@ -84,7 +84,7 @@ class CandlestickDaoTest {
         dao.insertAll(friday.toEntities("PETR4", "1h", lastUpdated = 1_000L))
         val monday = candles + candles.last().copy(time = 5 * day)
 
-        dao.replaceFrom("PETR4", "1h", monday.first().time, monday.toEntities("PETR4", "1h", lastUpdated = 2_000L))
+        dao.replaceFrom("PETR4", "1h", monday.first().time, 2_000L, monday.toEntities("PETR4", "1h", lastUpdated = 2_000L))
 
         val stored = dao.getCandlesticks("PETR4", "1h", 0)
         assertEquals(monday.map { it.time }, stored.map { it.time })
@@ -98,12 +98,24 @@ class CandlestickDaoTest {
         dao.insertAll(candles.toEntities("VALE3", "1h", lastUpdated = 1_000L))
         val window = candles.drop(1)
 
-        dao.replaceFrom("PETR4", "1h", window.first().time, window.toEntities("PETR4", "1h", lastUpdated = 2_000L))
+        dao.replaceFrom("PETR4", "1h", window.first().time, 2_000L, window.toEntities("PETR4", "1h", lastUpdated = 2_000L))
 
         val stored = dao.getCandlesticks("PETR4", "1h", 0)
         assertEquals(candles.map { it.time }, stored.map { it.time })
         assertEquals(listOf(1_000L, 2_000L, 2_000L), stored.map { it.lastUpdated })
         assertEquals(candles.map { it.time }, dao.getCandlesticks("PETR4", "1d", 0).map { it.time })
         assertEquals(candles.map { it.time }, dao.getCandlesticks("VALE3", "1h", 0).map { it.time })
+    }
+
+    @Test
+    fun substituicao_mantem_a_vela_de_uma_leitura_mais_nova() = runBlocking {
+        // Duas buscas simultâneas do par: a que leu a Brapi depois, com a vela nova, gravou
+        // primeiro; a mais antiga, sem ela, termina depois.
+        val newer = candles + candles.last().copy(time = 4 * day)
+        dao.insertAll(newer.toEntities("PETR4", "1h", lastUpdated = 3_000L))
+
+        dao.replaceFrom("PETR4", "1h", candles.first().time, 2_000L, candles.toEntities("PETR4", "1h", lastUpdated = 2_000L))
+
+        assertEquals(newer.map { it.time }, dao.getCandlesticks("PETR4", "1h", 0).map { it.time })
     }
 }
