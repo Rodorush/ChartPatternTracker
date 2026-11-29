@@ -14,7 +14,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Sem rede, o Storage leva cerca de 2 min para desistir de cada busca. Por isso [request] nunca
  * espera a busca: a varredura segue para o próximo par, e a imagem aparece quando chegar.
  *
- * @param load busca a URL da imagem do padrão; `null` quando não conseguiu.
+ * @param load busca a URL da imagem do padrão e devolve `null` quando não consegue, sem lançar:
+ * roda solto em [scope], e a exceção que escapasse derrubaria o app.
  */
 internal class PatternImageUrls(
     private val scope: CoroutineScope,

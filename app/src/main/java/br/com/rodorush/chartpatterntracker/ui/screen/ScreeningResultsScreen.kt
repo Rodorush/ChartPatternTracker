@@ -260,8 +260,10 @@ fun ScreeningResultsScreen(
                                         .crossfade(true)
                                         .build(),
                                     placeholder = painterResource(id = R.drawable.castical_64px),
-                                    // URL ainda não resolvida, ou sem rede: o ícone fica no lugar.
+                                    // URL ainda não resolvida, ou imagem que não baixou: o ícone
+                                    // fica no lugar.
                                     fallback = painterResource(id = R.drawable.castical_64px),
+                                    error = painterResource(id = R.drawable.castical_64px),
                                     contentDescription = stringResource(R.string.pattern_description),
                                     modifier = Modifier.size(60.dp)
                                 )
