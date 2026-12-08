@@ -10,8 +10,10 @@ import kotlinx.coroutines.tasks.await
  *
  * @property fetchedAt instante em que a função leu a série da Brapi, em ms epoch. Do
  * Firestore, é o maior `fetchedAt` dos documentos lidos, e `0` quando nenhum traz o campo.
+ * @property complete `false` quando a fonte trouxe item que não é vela válida e ficou de fora.
+ * Nesse caso a resposta só regrava velas no Room, sem apagar a cópia que ele já tinha.
  */
-data class RemoteCandlesticks(val candles: List<Candlestick>, val fetchedAt: Long)
+data class RemoteCandlesticks(val candles: List<Candlestick>, val fetchedAt: Long, val complete: Boolean = true)
 
 class FirestoreService(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -58,10 +60,10 @@ class FirestoreService(
                 null
             }
         }
-        // O maior, e não o do último documento: a chamada à função regrava todas as velas que
-        // a Brapi ainda devolve, e o que ficou com carimbo antigo é vela que ela deixou de
-        // devolver.
+        // O maior, e não o do último documento: a consulta pode trazer documentos de fora da
+        // janela da última chamada, e os gravados antes de a função apagar o que a Brapi deixou
+        // de devolver, todos com carimbo mais antigo.
         val fetchedAt = snapshot.documents.maxOfOrNull { (it.get("fetchedAt") as? Number)?.toLong() ?: 0L } ?: 0L
-        return RemoteCandlesticks(candles, fetchedAt)
+        return RemoteCandlesticks(candles, fetchedAt, complete = candles.size == snapshot.size())
     }
 }

@@ -67,6 +67,15 @@ class UpdateCandlesticksResponseTest {
     }
 
     @Test
+    fun `resposta com item invalido nao e completa`() {
+        val partial = parseUpdateCandlesticksResponse(listOf(item(1), item(2, open = "10"), item(3)), calledAt)
+        val whole = parseUpdateCandlesticksResponse(listOf(item(1), item(3)), calledAt)
+
+        assertEquals(false, partial.remote.complete)
+        assertEquals(true, whole.remote.complete)
+    }
+
+    @Test
     fun `vela sem volume e aceita`() {
         val response = parseUpdateCandlesticksResponse(listOf(item(1, volume = null)), calledAt)
 

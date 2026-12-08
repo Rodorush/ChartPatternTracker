@@ -33,7 +33,10 @@ internal fun parseUpdateCandlesticksResponse(data: Any?, calledAt: Long): Update
     // O carimbo é o do servidor, o mesmo que a função grava no Firestore: assim o Room e o
     // Firestore medem a leitura pelo mesmo relógio.
     val fetchedAt = items.firstNotNullOfOrNull { (it?.get("fetchedAt") as? Number)?.toLong() } ?: calledAt
-    return UpdateCandlesticksResponse(RemoteCandlesticks(candles, fetchedAt), raw.size - candles.size)
+    return UpdateCandlesticksResponse(
+        RemoteCandlesticks(candles, fetchedAt, complete = candles.size == raw.size),
+        raw.size - candles.size
+    )
 }
 
 /** Vela do item da resposta, ou `null` quando falta o horário ou um dos preços. */
