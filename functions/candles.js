@@ -43,10 +43,12 @@ function findWindowStart(candlesticks) {
 /**
  * Documentos da série no Firestore que a resposta da Brapi não trouxe de
  * novo, para a `updateCandlesticks` apagá-los. A Brapi pode retirar uma vela
- * que já devolveu: no intradiário, depois do fechamento, ela devolve uma vela
- * das 17:00 com os quatro preços iguais ao fechamento e volume 0, e a retira
- * no pregão seguinte. Sem a remoção, essa vela ficaria para sempre no meio da
- * série.
+ * que já devolveu: no range de 3 meses, a última vela do intradiário é
+ * transitória, com o horário da última cotação, os quatro preços iguais e
+ * volume 0 (durante o pregão, fora da hora cheia; depois do fechamento, às
+ * 17:00, com o preço de fechamento), e a resposta seguinte a troca pela vela
+ * do período. Sem a remoção, cada releitura deixaria uma dessas velas no meio
+ * da série.
  *
  * Documento gravado por uma leitura igual ou mais nova que esta fica: é o de
  * uma chamada simultânea para o mesmo par, que terminou antes e pode ter

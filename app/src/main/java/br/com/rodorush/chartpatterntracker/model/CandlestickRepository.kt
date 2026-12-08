@@ -34,8 +34,8 @@ class CandlestickRepository(
      * O que chega do Firestore ou da função substitui no Room o trecho da série que a resposta
      * cobre ([CandlestickDao.replaceFrom]): a vela de mesmo horário é regravada, porque a última
      * pode ter sido lida em formação e a versão fechada tem de substituí-la, e a que não veio de
-     * novo sai, como a vela das 17:00 que a Brapi devolve no intradiário depois do fechamento e
-     * retira no pregão seguinte. A resposta da função cobre a janela inteira; a do Firestore,
+     * novo sai, como a vela transitória que a Brapi põe no fim do intradiário, com o horário da
+     * última cotação (depois do fechamento, a das 17:00), e troca na resposta seguinte. A resposta da função cobre a janela inteira; a do Firestore,
      * da última vela do Room em diante, então a vela que ficou antes da última só sai numa
      * leitura pela função. A vela lida por uma busca simultânea mais nova fica, e a resposta com
      * item inválido só regrava, sem apagar. Cada vela vai para o Room com o instante em que a

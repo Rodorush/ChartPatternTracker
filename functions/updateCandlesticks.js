@@ -74,9 +74,9 @@ async function findStaleInWindow(series, candlesticks, fetchedAt) {
  *
  * A resposta substitui no Firestore a janela que cobre, da primeira vela em
  * diante: os documentos que a Brapi não devolveu de novo são apagados no
- * mesmo batch (`findStaleDocs`), como a vela das 17:00 que ela retira no
- * pregão seguinte. O documento gravado por uma chamada mais nova fica. A
- * resposta sem velas não grava nem apaga nada.
+ * mesmo batch (`findStaleDocs`), como a vela transitória do fim do
+ * intradiário, que ela troca na resposta seguinte. O documento gravado por
+ * uma chamada mais nova fica. A resposta sem velas não grava nem apaga nada.
  *
  * Só atende usuário logado e só aceita `ticker` e `timeframe` válidos
  * (ver `validation.js`). Cada usuário tem uma cota diária de chamadas
