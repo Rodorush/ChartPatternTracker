@@ -35,8 +35,9 @@ interface CandlestickDao {
      * Troca as velas do par a partir de [from] pelas de [candlesticks], numa transação. A vela
      * de mesmo horário é regravada, e a que não está na lista sai: a Brapi retira velas que já
      * devolveu, como a vela transitória que fecha o intradiário (horário da última cotação,
-     * quatro preços iguais, volume 0), trocada na resposta seguinte pela vela do período. Ficam as velas anteriores a [from] e as lidas da Brapi depois de
-     * [readAt], que vêm de uma busca simultânea do mesmo par terminada antes desta.
+     * quatro preços iguais, volume 0), trocada na resposta seguinte pela vela do período. Ficam
+     * as velas anteriores a [from] e as lidas da Brapi depois de [readAt], que vêm de uma busca
+     * simultânea do mesmo par terminada antes desta.
      *
      * @param from início do trecho que a resposta cobre, em ms epoch.
      * @param readAt instante em que a função leu a resposta da Brapi, em ms epoch, como em
