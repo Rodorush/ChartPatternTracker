@@ -10,9 +10,10 @@ import java.time.temporal.TemporalAdjusters
  * nem seguir, depois do fechamento, com a vela que leu pela metade.
  *
  * A série lida da Brapi antes do último fechamento ([B3Calendar.lastSettlement]) nunca vale. A
- * Brapi devolve a vela do período em andamento, e a leitura feita com o pregão aberto traz a
- * última vela parcial. Depois do fechamento, a série é buscada mais uma vez, também no `1wk` e
- * no `1mo`, cuja vela em formação muda a cada pregão.
+ * Brapi devolve a vela do período em andamento, e a leitura feita com o pregão aberto a traz
+ * parcial: a última no `1d`, no `1wk` e no `1mo` e, no intradiário, a penúltima, antes da vela
+ * transitória que a Brapi põe no fim da série. Depois do fechamento, a série é buscada mais uma
+ * vez, também no `1wk` e no `1mo`, cuja vela em formação muda a cada pregão.
  *
  * Durante o pregão ([B3Calendar.currentSessionStart]), a série lida nele vale até completar o
  * intervalo de releitura, traga ela a vela do dia ou não: a duração da vela no intradiário, com

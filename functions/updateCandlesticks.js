@@ -69,13 +69,14 @@ async function findStaleInWindow(series, candlesticks, fetchedAt) {
  * Busca na Brapi as velas dos últimos 3 meses de um ativo, grava em
  * `candlesticks/{ticker}/{timeframe}` e devolve a lista ao app. Cada vela
  * leva `fetchedAt`, o instante da consulta (`candles.js`): a Brapi devolve a
- * vela do período em andamento, e a chamada regrava os 3 meses, então só a
- * última vela da série pode estar parcial.
+ * vela do período em andamento, e a chamada regrava os 3 meses, então só ela
+ * pode estar parcial. No intradiário, ela é a penúltima: a última é a vela
+ * transitória.
  *
  * A resposta substitui no Firestore a janela que cobre, da primeira vela em
  * diante: os documentos que a Brapi não devolveu de novo são apagados no
  * mesmo batch (`findStaleDocs`), como a vela transitória do fim do
- * intradiário, que ela troca na resposta seguinte. O documento gravado por
+ * intradiário, que ela retira depois. O documento gravado por
  * uma chamada mais nova fica. A resposta sem velas não grava nem apaga nada.
  *
  * Só atende usuário logado e só aceita `ticker` e `timeframe` válidos

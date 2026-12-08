@@ -35,7 +35,7 @@ class CandlestickRepository(
      * cobre ([CandlestickDao.replaceFrom]): a vela de mesmo horário é regravada, porque a última
      * pode ter sido lida em formação e a versão fechada tem de substituí-la, e a que não veio de
      * novo sai, como a vela transitória que a Brapi põe no fim do intradiário, com o horário da
-     * última cotação (depois do fechamento, a das 17:00), e troca na resposta seguinte. A
+     * última cotação (depois do fechamento, a das 17:00), e retira depois. A
      * resposta da função cobre a janela inteira; a do Firestore, da última vela do Room em
      * diante, então a vela que ficou antes da última só sai, ou é regravada, numa leitura pela
      * função. A vela lida por uma busca simultânea mais nova fica, e a resposta com
