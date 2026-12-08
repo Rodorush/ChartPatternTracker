@@ -266,6 +266,8 @@ A série em cache vale enquanto cumprir duas condições, decididas em `model/Ca
 - **Nenhum pregão da B3 abriu depois do período da última vela:** o dia, a semana no `1wk` e o mês no `1mo`. Fim de semana, feriado e o horário antes da abertura não contam, então a vela do último pregão basta e a Cloud Function não é chamada à toa.
 - **Ela foi lida da Brapi depois do último fechamento.** A Brapi devolve a vela do período em andamento, então a série lida com o pregão aberto traz a última vela parcial. Depois do fechamento ela é buscada mais uma vez, e a vela fechada substitui a parcial no Room. Por isso `1wk` e `1mo` também são buscados uma vez por pregão.
 
+Durante o pregão, a série lida nele vale também por um intervalo de releitura, mesmo sem a vela nova: a duração da vela no intradiário, com mínimo de 15 min, e 15 min no `1d`, no `1wk` e no `1mo`. Assim a função não é chamada em toda busca do par cuja leitura não trouxe a vela do dia: a Brapi publica a vela diária cerca de 1h10 depois da abertura, e o ativo sem negócio não ganha vela. No intradiário, a vela do dia não basta: passado o intervalo, a série é buscada de novo e ganha as velas novas. Cada releitura desconta 1 da cota diária de 300 chamadas: quem busca o mesmo par sem parar, das 10:00 às 19:00, gasta nele até 9 chamadas no 1h e até 36 no 15m ou menos, e também no `1d`, no `1wk` e no `1mo` do ativo que passa o dia sem negócio. O `1d`, o `1wk` e o `1mo` ficam com a vela do período, em formação, até o fechamento. Para o app, o pregão vai da abertura às 19:00, então entre o fim da negociação e as 19:00 o intradiário ainda é relido a cada intervalo. O intervalo conta do instante da leitura, que é a hora do servidor da função. Para que, durante o pregão, ele não dependa do relógio do aparelho estar certo, o app também lembra, enquanto está aberto, a hora da última chamada que trouxe velas de cada par, no relógio do aparelho (`model/RecentCalls.kt`).
+
 A série que a Cloud Function devolve sem velas, a do ativo sem negócios no período, não entra em nenhuma camada. O app lembra o par enquanto está aberto e não chama a função de novo até o próximo fechamento (`model/EmptyPairs.kt`). A Brapi direta também não é consultada, porque repetiria a mesma consulta.
 
 O instante da leitura na Brapi acompanha a vela nas duas camadas: `fetchedAt` no documento do Firestore e `lastUpdated` na linha do Room. O calendário de pregões e a hora do fechamento estão em `model/B3Calendar.kt`.
@@ -518,7 +520,15 @@ Os testes unitários ficam em `app/src/test/java/br/com/rodorush/chartpatterntra
 ./gradlew test
 ```
 
-Os testes usam JUnit 4. Há infraestrutura para testes instrumentados (Espresso, Compose Test) já presente como dependência, ainda não exercitada.
+Os testes usam JUnit 4. Os instrumentados ficam em `app/src/androidTest` e rodam no aparelho: o `CandlestickDaoTest` confere o cache de velas no SQLite, com o banco em memória. Com o app instalado (`./gradlew installDebug`) e o aparelho no `adb`:
+
+```bash
+./gradlew assembleDebugAndroidTest
+adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w br.com.rodorush.chartpatterntracker.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+O app segue instalado depois, com a sessão e o cache. Espresso e Compose Test estão nas dependências, ainda sem teste de tela.
 
 ---
 
