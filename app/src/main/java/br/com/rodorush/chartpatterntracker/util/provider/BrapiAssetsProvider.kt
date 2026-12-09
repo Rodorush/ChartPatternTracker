@@ -62,8 +62,10 @@ class BrapiAssetsProvider internal constructor(
  *
  * Quem chama pede as páginas em ordem de nome. A ordem padrão da Brapi é por volume, que muda
  * durante o pregão: entre uma página e a seguinte, um ativo troca de página e aparece em duas ou
- * em nenhuma. Na ordem de nome, ativos com a mesma razão social empatam, e a Brapi não garante a
- * ordem entre eles: o repetido sai aqui, mas um empatado na virada da página ainda pode faltar.
+ * em nenhuma. Na ordem de nome, ativos com a mesma razão social empatam, como o papel e o seu
+ * fracionário, e a Brapi não garante a ordem entre eles: o repetido sai aqui, mas um empatado na
+ * virada da página ainda pode faltar. A lista menor que o `totalCount` da última página segue
+ * para a tela e para a cópia salva, com um aviso que chega ao Crashlytics.
  *
  * @param fetchPage busca a página pedida, contada a partir de 1.
  * @throws IncompleteQuoteListException com as páginas já lidas, quando uma página depois da 1ª
@@ -89,7 +91,13 @@ internal suspend fun fetchAllQuotePages(
         }
         val items = response.stocks.orEmpty()
         stocks += items.withTicker()
-        if (response.hasNextPage != true) return stocks.distinctBy { it.stock }
+        if (response.hasNextPage != true) return stocks.distinctBy { it.stock }.also {
+            val total = response.totalCount
+            if (total != null && it.size < total) {
+                val shortfall = IllegalStateException("/quote/list com ${it.size} de $total ativos")
+                Log.w(TAG, "Lista de ativos menor que o totalCount", shortfall)
+            }
+        }
         if (items.isEmpty()) throw incomplete("Página $page do /quote/list vazia com hasNextPage")
     }
     throw incomplete("/quote/list com hasNextPage depois de $MAX_QUOTE_LIST_PAGES páginas")

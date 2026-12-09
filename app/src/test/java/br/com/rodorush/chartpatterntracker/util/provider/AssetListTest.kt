@@ -33,8 +33,8 @@ class AssetListTest {
     private fun quote(ticker: String) =
         StockQuote(ticker, "Nome $ticker", 10.0, 1.5, "https://icons.brapi.dev/icons/$ticker.svg")
 
-    private fun page(vararg stocks: StockQuote, hasNextPage: Boolean? = null) =
-        QuoteListResponse(stocks.toList(), hasNextPage)
+    private fun page(vararg stocks: StockQuote, hasNextPage: Boolean? = null, totalCount: Int? = null) =
+        QuoteListResponse(stocks.toList(), hasNextPage, totalCount)
 
     @Before
     fun setUp() {
@@ -223,6 +223,24 @@ class AssetListTest {
         assertEquals((1..MAX_QUOTE_LIST_PAGES).toList(), asked)
         assertEquals(MAX_QUOTE_LIST_PAGES, result.size)
         assertEquals(listOf(petr), cache.load())
+    }
+
+    @Test
+    fun `lista menor que o totalCount vai para a tela e e gravada`() = runTest {
+        // Empate de nome na virada da página: a Brapi repetiu VALE3 e deixou WEGE3 de fora.
+        val result = loadQuoteList(
+            {
+                fetchAllQuotePages { n ->
+                    if (n == 1) page(petr, vale, hasNextPage = true, totalCount = 3)
+                    else page(vale, hasNextPage = false, totalCount = 3)
+                }
+            },
+            cache,
+            useLastLoad = true
+        )
+
+        assertEquals(listOf(petr, vale), result)
+        assertEquals(listOf(petr, vale), cache.load())
     }
 
     @Test

@@ -34,7 +34,8 @@ interface BrapiApiService {
     /** Anuláveis porque o Gson ignora a nulidade do Kotlin: o campo ausente chega como null. */
     data class QuoteListResponse(
         val stocks: List<StockQuote>?,
-        val hasNextPage: Boolean? = null
+        val hasNextPage: Boolean? = null,
+        val totalCount: Int? = null
     )
 
     data class StockQuote(
