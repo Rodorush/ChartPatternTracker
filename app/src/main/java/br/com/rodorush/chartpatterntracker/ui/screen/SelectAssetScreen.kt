@@ -1,6 +1,7 @@
 package br.com.rodorush.chartpatterntracker.ui.screen
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -106,6 +107,17 @@ fun SelectAssetsScreen(
     }
     val allChecked by viewModel.allAssetsChecked.collectAsState()
 
+    // Voltar da barra e do sistema: os dois levam ao passo 1.
+    fun leaveStep() {
+        saveSelectionIfChanged()
+        viewModel.setAllAssetsChecked(allChecked)
+        onNavigateBack()
+    }
+    BackHandler {
+        Log.d(TAG, "Voltar do sistema")
+        leaveStep()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -151,13 +163,11 @@ fun SelectAssetsScreen(
                 ) {
                     val selected = assets.filterIndexed { index, _ -> checkStates[index] }
                     IconButton(onClick = {
-                        saveSelectionIfChanged()
-                        viewModel.setAllAssetsChecked(allChecked)
                         Log.d(
                             TAG,
                             "Botão Voltar clicado, ativos selecionados: ${selected.map { it.ticker }}"
                         )
-                        onNavigateBack()
+                        leaveStep()
                     }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
