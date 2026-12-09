@@ -94,17 +94,10 @@ fun SelectChartPatternScreen(
         }
     }
 
-    // Ao abrir o Perfil, a tela sai da composição e perde os checkStates; o ViewModel os guarda.
-    // Só quando a seleção mudou: atualizar cancela a varredura e a refaz. Com a lista ainda
-    // vazia, ou recém-chegada e sem recomposição, os checkStates não a cobrem: não há o que
-    // guardar, e a seleção vazia apagaria a salva.
+    // Ao sair do passo, os checkStates se perdem; o ViewModel os guarda, pela regra de selectionToSave.
     fun saveSelectionIfChanged() {
-        if (patterns.isEmpty() || checkStates.size != patterns.size) return
-        val selected = patterns.filterIndexed { i, _ -> checkStates[i] }
-        val saved = viewModel.selectedPatterns.value
-        if (selected.map { it.id }.toSet() != saved.map { it.id }.toSet()) {
-            viewModel.updateSelectedPatterns(selected)
-        }
+        selectionToSave(patterns, checkStates, viewModel.selectedPatterns.value) { it.id }
+            ?.let(viewModel::updateSelectedPatterns)
     }
     var searchText by remember { mutableStateOf("") }
     val filteredIndices = remember(searchText, patterns) {
@@ -159,7 +152,7 @@ fun SelectChartPatternScreen(
                 ) {
                     val selected = patterns.filterIndexed { index, _ -> checkStates[index] }
                     IconButton(onClick = {
-                        viewModel.updateSelectedPatterns(selected)
+                        saveSelectionIfChanged()
                         viewModel.setAllPatternsChecked(allChecked)
                         Log.d(
                             TAG,
@@ -174,7 +167,7 @@ fun SelectChartPatternScreen(
                         )
                     }
                     IconButton(onClick = {
-                        viewModel.updateSelectedPatterns(selected)
+                        saveSelectionIfChanged()
                         viewModel.setAllPatternsChecked(allChecked)
                         Log.d(
                             TAG,

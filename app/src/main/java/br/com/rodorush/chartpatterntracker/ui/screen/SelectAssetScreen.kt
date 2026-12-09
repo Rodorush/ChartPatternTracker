@@ -92,17 +92,10 @@ fun SelectAssetsScreen(
         }
     }
 
-    // Ao abrir o gráfico ou o Perfil, a tela sai da composição e perde os checkStates; o
-    // ViewModel os guarda. Só quando a seleção mudou: atualizar cancela a varredura e a refaz.
-    // Com a lista ainda vazia, ou recém-chegada e sem recomposição, os checkStates não a cobrem:
-    // não há o que guardar, e a seleção vazia apagaria a salva.
+    // Ao sair do passo, os checkStates se perdem; o ViewModel os guarda, pela regra de selectionToSave.
     fun saveSelectionIfChanged() {
-        if (assets.isEmpty() || checkStates.size != assets.size) return
-        val selected = assets.filterIndexed { i, _ -> checkStates[i] }
-        val saved = viewModel.selectedAssets.value
-        if (selected.map { it.ticker }.toSet() != saved.map { it.ticker }.toSet()) {
-            viewModel.updateSelectedAssets(selected)
-        }
+        selectionToSave(assets, checkStates, viewModel.selectedAssets.value) { it.ticker }
+            ?.let(viewModel::updateSelectedAssets)
     }
     var searchText by remember { mutableStateOf("") }
     val filteredIndices = remember(searchText, assets) {
@@ -158,7 +151,7 @@ fun SelectAssetsScreen(
                 ) {
                     val selected = assets.filterIndexed { index, _ -> checkStates[index] }
                     IconButton(onClick = {
-                        viewModel.updateSelectedAssets(selected)
+                        saveSelectionIfChanged()
                         viewModel.setAllAssetsChecked(allChecked)
                         Log.d(
                             TAG,
@@ -173,7 +166,7 @@ fun SelectAssetsScreen(
                         )
                     }
                     IconButton(onClick = {
-                        viewModel.updateSelectedAssets(selected)
+                        saveSelectionIfChanged()
                         Log.d(
                             TAG,
                             "Botão Home clicado, ativos selecionados: ${selected.map { it.ticker }}"

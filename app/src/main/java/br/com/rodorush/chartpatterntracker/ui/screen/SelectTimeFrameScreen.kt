@@ -75,14 +75,10 @@ fun SelectTimeframesScreen(
         }
     }
 
-    // Ao abrir o Perfil, a tela sai da composição e perde os checkStates; o ViewModel os guarda.
-    // Só quando a seleção mudou: atualizar cancela a varredura e a refaz.
+    // Ao sair do passo, os checkStates se perdem; o ViewModel os guarda, pela regra de selectionToSave.
     fun saveSelectionIfChanged() {
-        val selected = timeframes.filterIndexed { i, _ -> checkStates[i] }
-        val saved = viewModel.selectedTimeframes.value
-        if (selected.map { it.value }.toSet() != saved.map { it.value }.toSet()) {
-            viewModel.updateSelectedTimeframes(selected)
-        }
+        selectionToSave(timeframes, checkStates, viewModel.selectedTimeframes.value) { it.value }
+            ?.let(viewModel::updateSelectedTimeframes)
     }
     var searchText by remember { mutableStateOf("") }
     val context = LocalContext.current
