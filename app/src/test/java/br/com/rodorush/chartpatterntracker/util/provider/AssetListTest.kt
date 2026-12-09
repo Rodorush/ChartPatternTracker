@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,8 +28,13 @@ class AssetListTest {
     private val petr = quote("PETR4")
     private val vale = quote("VALE3")
 
+    private val wege = quote("WEGE3")
+
     private fun quote(ticker: String) =
         StockQuote(ticker, "Nome $ticker", 10.0, 1.5, "https://icons.brapi.dev/icons/$ticker.svg")
+
+    private fun page(vararg stocks: StockQuote, hasNextPage: Boolean? = null) =
+        QuoteListResponse(stocks.toList(), hasNextPage)
 
     @Before
     fun setUp() {
@@ -141,7 +147,7 @@ class AssetListTest {
         // O Gson ignora a nulidade do Kotlin, como na resposta real da Brapi.
         val json = """{"stocks":[{"name":"Sem ticker"},null,{"stock":" ","name":"Em branco"},""" +
             """{"stock":"PETR4","name":"Petrobras"}]}"""
-        val fromBrapi = Gson().fromJson(json, QuoteListResponse::class.java).stocks
+        val fromBrapi = Gson().fromJson(json, QuoteListResponse::class.java).stocks.orEmpty()
 
         val direct = loadQuoteList({ fromBrapi }, cache, useLastLoad = true)
         assertEquals(listOf("PETR4"), direct.map { it.stock })
@@ -161,5 +167,141 @@ class AssetListTest {
         }.exceptionOrNull()
 
         assertSame(cancellation, e)
+    }
+
+    @Test
+    fun `paginas sao pedidas em ordem e juntadas ate a ultima`() = runTest {
+        val asked = mutableListOf<Int>()
+
+        val result = fetchAllQuotePages { n ->
+            asked += n
+            if (n == 1) page(petr, hasNextPage = true) else page(vale, hasNextPage = false)
+        }
+
+        assertEquals(listOf(1, 2), asked)
+        assertEquals(listOf(petr, vale), result)
+    }
+
+    @Test
+    fun `sem hasNextPage a lista para na primeira pagina`() = runTest {
+        for (hasNext in listOf(null, false)) {
+            val asked = mutableListOf<Int>()
+
+            val result = fetchAllQuotePages { n -> asked += n; page(petr, hasNextPage = hasNext) }
+
+            assertEquals(listOf(1), asked)
+            assertEquals(listOf(petr), result)
+        }
+    }
+
+    @Test
+    fun `pagina vazia encerra a lista mesmo com hasNextPage`() = runTest {
+        val asked = mutableListOf<Int>()
+
+        val result = fetchAllQuotePages { n ->
+            asked += n
+            if (n == 1) page(petr, hasNextPage = true) else page(hasNextPage = true)
+        }
+
+        assertEquals(listOf(1, 2), asked)
+        assertEquals(listOf(petr), result)
+    }
+
+    @Test
+    fun `hasNextPage sem fim para no teto de paginas`() = runTest {
+        val asked = mutableListOf<Int>()
+
+        val result = fetchAllQuotePages { n -> asked += n; page(quote("T$n"), hasNextPage = true) }
+
+        assertEquals((1..MAX_QUOTE_LIST_PAGES).toList(), asked)
+        assertEquals(MAX_QUOTE_LIST_PAGES, result.size)
+    }
+
+    @Test
+    fun `ticker repetido entre paginas sai`() = runTest {
+        val result = fetchAllQuotePages { n ->
+            if (n == 1) page(petr, vale, hasNextPage = true) else page(vale, wege)
+        }
+
+        assertEquals(listOf(petr, vale, wege), result)
+    }
+
+    @Test
+    fun `pagina sem stocks no JSON vira pagina vazia`() = runTest {
+        val response = Gson().fromJson("""{"hasNextPage":true}""", QuoteListResponse::class.java)
+        assertNull(response.stocks)
+
+        val result = fetchAllQuotePages { n ->
+            if (n == 1) page(petr, hasNextPage = true) else response
+        }
+
+        assertEquals(listOf(petr), result)
+    }
+
+    @Test
+    fun `falha da primeira pagina chega como veio e a tela recebe a ultima carga`() = runTest {
+        cache.save(listOf(petr, vale))
+        val failure = IOException("sem rede")
+
+        val direct = runCatching { fetchAllQuotePages { throw failure } }.exceptionOrNull()
+        val result = loadQuoteList(
+            { fetchAllQuotePages { throw failure } }, cache, useLastLoad = true
+        )
+
+        assertSame(failure, direct)
+        assertEquals(listOf(petr, vale), result)
+    }
+
+    @Test
+    fun `lista incompleta nao e gravada e a tela recebe a lista salva`() = runTest {
+        cache.save(listOf(petr, vale, wege))
+
+        val result = loadQuoteList({ failOnSecondPage() }, cache, useLastLoad = true)
+
+        assertEquals(listOf(petr, vale, wege), result)
+        assertEquals(listOf(petr, vale, wege), cache.load())
+    }
+
+    @Test
+    fun `lista incompleta sem lista salva vai para a tela sem ser gravada`() = runTest {
+        val result = loadQuoteList({ failOnSecondPage() }, cache, useLastLoad = true)
+
+        assertEquals(listOf(petr), result)
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun `lista incompleta sem useLastLoad vai para a tela e a salva fica como estava`() = runTest {
+        cache.save(listOf(vale, wege))
+
+        val result = loadQuoteList({ failOnSecondPage() }, cache, useLastLoad = false)
+
+        assertEquals(listOf(petr), result)
+        assertEquals(listOf(vale, wege), cache.load())
+    }
+
+    @Test
+    fun `cancelamento na segunda pagina e relancado sem virar lista incompleta`() = runTest {
+        cache.save(listOf(vale))
+        val cancellation = CancellationException("tela fechada")
+
+        val e = runCatching {
+            loadQuoteList(
+                {
+                    fetchAllQuotePages { n ->
+                        if (n == 1) page(petr, hasNextPage = true) else throw cancellation
+                    }
+                },
+                cache,
+                useLastLoad = true
+            )
+        }.exceptionOrNull()
+
+        assertSame(cancellation, e)
+        assertEquals(listOf(vale), cache.load())
+    }
+
+    private suspend fun failOnSecondPage() = fetchAllQuotePages { n ->
+        if (n == 1) page(petr, hasNextPage = true) else throw IOException("sem rede")
     }
 }

@@ -2,6 +2,7 @@ package br.com.rodorush.chartpatterntracker.util.provider
 
 import br.com.rodorush.chartpatterntracker.BuildConfig
 import br.com.rodorush.chartpatterntracker.api.BrapiApiService
+import br.com.rodorush.chartpatterntracker.api.BrapiApiService.QuoteListResponse
 import br.com.rodorush.chartpatterntracker.api.BrapiApiService.StockQuote
 import br.com.rodorush.chartpatterntracker.model.AssetItem
 import br.com.rodorush.chartpatterntracker.util.provider.interfaces.AssetsProvider
@@ -13,9 +14,15 @@ import java.util.Objects
 
 private const val TAG = "BrapiAssetsProvider"
 
+/** Itens por página, o teto da Brapi. Sem `limit` na chamada, a resposta não traz `hasNextPage`. */
+private const val QUOTE_LIST_PAGE_LIMIT = 2000
+
+/** Corta o laço se a Brapi mandar `hasNextPage` sem fim: 20 mil ativos, perto de 10 vezes a B3. */
+internal const val MAX_QUOTE_LIST_PAGES = 10
+
 /**
- * Lista de ativos do `/quote/list` da Brapi, com a última carga guardada em [cache] para quando
- * a Brapi não responde. Vive como `single` no Koin (`di/AppModule.kt`).
+ * Lista de ativos do `/quote/list` da Brapi, com todas as páginas, e a última carga guardada em
+ * [cache] para quando a Brapi não responde. Vive como `single` no Koin (`di/AppModule.kt`).
  */
 class BrapiAssetsProvider internal constructor(
     private val cache: AssetListCache
@@ -30,7 +37,18 @@ class BrapiAssetsProvider internal constructor(
 
     override suspend fun fetchAssets(useLastLoad: Boolean, onResult: (List<AssetItem>) -> Unit) {
         val stocks = loadQuoteList(
-            fromBrapi = { service.getQuoteList("Bearer $token").stocks },
+            fromBrapi = {
+                fetchAllQuotePages { page ->
+                    service.getQuoteList(
+                        authorization = "Bearer $token",
+                        // A ordem padrão é por volume, que embaralha as páginas: ver fetchAllQuotePages.
+                        sortBy = "name",
+                        sortOrder = "asc",
+                        limit = QUOTE_LIST_PAGE_LIMIT,
+                        page = page
+                    )
+                }
+            },
             cache = cache,
             useLastLoad = useLastLoad
         )
@@ -39,11 +57,61 @@ class BrapiAssetsProvider internal constructor(
 }
 
 /**
+ * Lista de ativos de todas as páginas do `/quote/list`, da 1 até a que vem com `hasNextPage`
+ * diferente de `true` ou sem itens, no máximo [MAX_QUOTE_LIST_PAGES]. Perde as entradas sem
+ * ticker e o ticker repetido.
+ *
+ * Quem chama pede as páginas em ordem de nome. A ordem padrão da Brapi é por volume, que muda
+ * durante o pregão: entre uma página e a seguinte, um ativo troca de página e aparece em duas ou
+ * em nenhuma. Na ordem de nome, ativos com a mesma razão social empatam, e a Brapi não garante a
+ * ordem entre eles: o repetido sai aqui, mas um empatado na virada da página ainda pode faltar.
+ *
+ * @param fetchPage busca a página pedida, contada a partir de 1.
+ * @throws IncompleteQuoteListException quando falha uma página depois da 1ª, com as já lidas. A
+ * falha da 1ª página sai como veio.
+ */
+internal suspend fun fetchAllQuotePages(
+    fetchPage: suspend (page: Int) -> QuoteListResponse
+): List<StockQuote> {
+    val stocks = mutableListOf<StockQuote>()
+    var page = 1
+    while (true) {
+        val response = try {
+            fetchPage(page)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (page == 1) throw e
+            throw IncompleteQuoteListException(stocks.distinctBy { it.stock }, page, e)
+        }
+        stocks += response.stocks.orEmpty().withTicker()
+        if (response.hasNextPage != true || response.stocks.isNullOrEmpty()) break
+        if (page == MAX_QUOTE_LIST_PAGES) {
+            Log.w(TAG, "Brapi segue com hasNextPage depois de $MAX_QUOTE_LIST_PAGES páginas; lista cortada")
+            break
+        }
+        page++
+    }
+    return stocks.distinctBy { it.stock }
+}
+
+/** Falha da página [failedPage] do `/quote/list`, depois da 1ª; [partial] traz as já lidas. */
+internal class IncompleteQuoteListException(
+    val partial: List<StockQuote>,
+    failedPage: Int,
+    cause: Exception
+) : Exception("Falhou a página $failedPage do /quote/list", cause)
+
+/**
  * Lista de ativos da Brapi, com a última carga como reserva.
  *
  * A lista da Brapi, quando chega com algum ativo, substitui a salva no [cache]. Se ela falha ou
  * chega vazia, a lista salva é devolvida quando [useLastLoad] permite. As duas fontes perdem as
  * entradas sem ticker ou com ticker em branco.
+ *
+ * Quando falta uma página ([IncompleteQuoteListException]), nada é gravado, para não trocar a
+ * lista salva inteira por uma menor. A tela recebe a salva quando [useLastLoad] permite e ela
+ * existe; senão, as páginas lidas.
  *
  * @param useLastLoad `false` para a tela que mostra o preço como atual: sem a Brapi, a lista
  * volta vazia em vez de trazer os preços da última carga.
@@ -69,6 +137,7 @@ internal suspend fun loadQuoteList(
     }
 
     val saved = if (useLastLoad) cache.load().withTicker() else emptyList()
+    val partial = (failure as? IncompleteQuoteListException)?.partial.orEmpty()
     when {
         // Com a exceção, a falha da Brapi segue chegando ao Crashlytics: sem ela, um token
         // revogado ficaria escondido enquanto houvesse lista salva.
@@ -76,10 +145,12 @@ internal suspend fun loadQuoteList(
             Log.w(TAG, "Brapi sem a lista de ativos; servida a última carga (${saved.size} ativos)", failure)
         saved.isNotEmpty() ->
             Log.w(TAG, "Brapi devolveu a lista de ativos vazia; servida a última carga (${saved.size} ativos)")
+        partial.isNotEmpty() ->
+            Log.w(TAG, "Lista de ativos incompleta; servidas as páginas lidas (${partial.size} ativos)", failure)
         failure != null -> Log.e(TAG, "Erro ao carregar lista de ativos", failure)
         else -> Log.w(TAG, "Brapi devolveu a lista de ativos vazia")
     }
-    return saved
+    return saved.ifEmpty { partial }
 }
 
 /** A lista nova vale para esta tela mesmo quando não pôde ser guardada para a próxima. */
