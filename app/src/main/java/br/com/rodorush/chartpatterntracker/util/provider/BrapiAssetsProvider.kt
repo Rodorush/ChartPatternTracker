@@ -58,8 +58,7 @@ class BrapiAssetsProvider internal constructor(
 
 /**
  * Lista de ativos de todas as páginas do `/quote/list`, da 1 até a que vem com `hasNextPage`
- * diferente de `true` ou sem itens, no máximo [MAX_QUOTE_LIST_PAGES]. Perde as entradas sem
- * ticker e o ticker repetido.
+ * diferente de `true`. Perde as entradas sem ticker e o ticker repetido.
  *
  * Quem chama pede as páginas em ordem de nome. A ordem padrão da Brapi é por volume, que muda
  * durante o pregão: entre uma página e a seguinte, um ativo troca de página e aparece em duas ou
@@ -67,40 +66,41 @@ class BrapiAssetsProvider internal constructor(
  * ordem entre eles: o repetido sai aqui, mas um empatado na virada da página ainda pode faltar.
  *
  * @param fetchPage busca a página pedida, contada a partir de 1.
- * @throws IncompleteQuoteListException quando falha uma página depois da 1ª, com as já lidas. A
- * falha da 1ª página sai como veio.
+ * @throws IncompleteQuoteListException com as páginas já lidas, quando uma página depois da 1ª
+ * falha ou vem sem `stocks`, quando uma página vem vazia com `hasNextPage` ou quando a lista passa
+ * de [MAX_QUOTE_LIST_PAGES] páginas. A falha da 1ª página sai como exceção comum.
  */
 internal suspend fun fetchAllQuotePages(
     fetchPage: suspend (page: Int) -> QuoteListResponse
 ): List<StockQuote> {
     val stocks = mutableListOf<StockQuote>()
-    var page = 1
-    while (true) {
+    fun incomplete(message: String, cause: Exception? = null) =
+        IncompleteQuoteListException(stocks.distinctBy { it.stock }, message, cause)
+
+    for (page in 1..MAX_QUOTE_LIST_PAGES) {
         val response = try {
-            fetchPage(page)
+            // Resposta sem `stocks` é corpo de erro ou contrato novo, não lista vazia.
+            fetchPage(page).also { checkNotNull(it.stocks) { "Página $page do /quote/list sem stocks" } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (page == 1) throw e
-            throw IncompleteQuoteListException(stocks.distinctBy { it.stock }, page, e)
+            throw incomplete("Falhou a página $page do /quote/list", e)
         }
-        stocks += response.stocks.orEmpty().withTicker()
-        if (response.hasNextPage != true || response.stocks.isNullOrEmpty()) break
-        if (page == MAX_QUOTE_LIST_PAGES) {
-            Log.w(TAG, "Brapi segue com hasNextPage depois de $MAX_QUOTE_LIST_PAGES páginas; lista cortada")
-            break
-        }
-        page++
+        val items = response.stocks.orEmpty()
+        stocks += items.withTicker()
+        if (response.hasNextPage != true) return stocks.distinctBy { it.stock }
+        if (items.isEmpty()) throw incomplete("Página $page do /quote/list vazia com hasNextPage")
     }
-    return stocks.distinctBy { it.stock }
+    throw incomplete("/quote/list com hasNextPage depois de $MAX_QUOTE_LIST_PAGES páginas")
 }
 
-/** Falha da página [failedPage] do `/quote/list`, depois da 1ª; [partial] traz as já lidas. */
+/** A lista parou antes da última página; [partial] traz as já lidas, sem ticker repetido. */
 internal class IncompleteQuoteListException(
     val partial: List<StockQuote>,
-    failedPage: Int,
-    cause: Exception
-) : Exception("Falhou a página $failedPage do /quote/list", cause)
+    message: String,
+    cause: Exception? = null
+) : Exception(message, cause)
 
 /**
  * Lista de ativos da Brapi, com a última carga como reserva.
@@ -141,6 +141,8 @@ internal suspend fun loadQuoteList(
     when {
         // Com a exceção, a falha da Brapi segue chegando ao Crashlytics: sem ela, um token
         // revogado ficaria escondido enquanto houvesse lista salva.
+        saved.isNotEmpty() && failure is IncompleteQuoteListException ->
+            Log.w(TAG, "Lista de ativos incompleta; servida a última carga (${saved.size} ativos)", failure)
         saved.isNotEmpty() && failure != null ->
             Log.w(TAG, "Brapi sem a lista de ativos; servida a última carga (${saved.size} ativos)", failure)
         saved.isNotEmpty() ->

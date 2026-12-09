@@ -195,26 +195,34 @@ class AssetListTest {
     }
 
     @Test
-    fun `pagina vazia encerra a lista mesmo com hasNextPage`() = runTest {
+    fun `pagina vazia com hasNextPage deixa a lista incompleta`() = runTest {
         val asked = mutableListOf<Int>()
 
-        val result = fetchAllQuotePages { n ->
-            asked += n
-            if (n == 1) page(petr, hasNextPage = true) else page(hasNextPage = true)
-        }
+        val e = runCatching {
+            fetchAllQuotePages { n ->
+                asked += n
+                if (n == 1) page(petr, hasNextPage = true) else page(hasNextPage = true)
+            }
+        }.exceptionOrNull()
 
         assertEquals(listOf(1, 2), asked)
-        assertEquals(listOf(petr), result)
+        assertEquals(listOf(petr), (e as IncompleteQuoteListException).partial)
     }
 
     @Test
-    fun `hasNextPage sem fim para no teto de paginas`() = runTest {
+    fun `hasNextPage sem fim para no teto de paginas sem gravar a lista`() = runTest {
+        cache.save(listOf(petr))
         val asked = mutableListOf<Int>()
 
-        val result = fetchAllQuotePages { n -> asked += n; page(quote("T$n"), hasNextPage = true) }
+        val result = loadQuoteList(
+            { fetchAllQuotePages { n -> asked += n; page(quote("T$n"), hasNextPage = true) } },
+            cache,
+            useLastLoad = false
+        )
 
         assertEquals((1..MAX_QUOTE_LIST_PAGES).toList(), asked)
         assertEquals(MAX_QUOTE_LIST_PAGES, result.size)
+        assertEquals(listOf(petr), cache.load())
     }
 
     @Test
@@ -227,15 +235,18 @@ class AssetListTest {
     }
 
     @Test
-    fun `pagina sem stocks no JSON vira pagina vazia`() = runTest {
-        val response = Gson().fromJson("""{"hasNextPage":true}""", QuoteListResponse::class.java)
-        assertNull(response.stocks)
+    fun `pagina sem stocks no JSON e falha da pagina`() = runTest {
+        // Corpo de erro com status 200: o Gson monta a resposta com stocks nulo.
+        val semStocks = Gson().fromJson("""{"error":true}""", QuoteListResponse::class.java)
+        assertNull(semStocks.stocks)
 
-        val result = fetchAllQuotePages { n ->
-            if (n == 1) page(petr, hasNextPage = true) else response
-        }
+        val first = runCatching { fetchAllQuotePages { semStocks } }.exceptionOrNull()
+        val second = runCatching {
+            fetchAllQuotePages { n -> if (n == 1) page(petr, hasNextPage = true) else semStocks }
+        }.exceptionOrNull()
 
-        assertEquals(listOf(petr), result)
+        assertTrue(first is IllegalStateException)
+        assertEquals(listOf(petr), (second as IncompleteQuoteListException).partial)
     }
 
     @Test
