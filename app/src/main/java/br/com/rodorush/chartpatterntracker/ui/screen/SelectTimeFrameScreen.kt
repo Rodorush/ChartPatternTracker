@@ -1,6 +1,7 @@
 package br.com.rodorush.chartpatterntracker.ui.screen
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,6 +95,18 @@ fun SelectTimeframesScreen(
     }
     val allChecked by viewModel.allTimeframesChecked.collectAsState()
 
+    // Voltar da barra e do sistema: os dois levam ao passo 2. A lista é fixa e nunca vem vazia,
+    // então a gravação sem condição não apaga a seleção salva.
+    fun leaveStep() {
+        viewModel.updateSelectedTimeframes(timeframes.filterIndexed { index, _ -> checkStates[index] })
+        viewModel.setAllTimeframesChecked(allChecked)
+        onNavigateBack()
+    }
+    BackHandler {
+        Log.d(TAG, "Voltar do sistema")
+        leaveStep()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -138,11 +151,7 @@ fun SelectTimeframesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     val selected = timeframes.filterIndexed { index, _ -> checkStates[index] }
-                    IconButton(onClick = {
-                        viewModel.updateSelectedTimeframes(selected)
-                        viewModel.setAllTimeframesChecked(allChecked)
-                        onNavigateBack()
-                    }) {
+                    IconButton(onClick = { leaveStep() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back),

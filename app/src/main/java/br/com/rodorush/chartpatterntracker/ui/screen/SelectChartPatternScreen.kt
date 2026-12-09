@@ -1,6 +1,7 @@
 package br.com.rodorush.chartpatterntracker.ui.screen
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -107,6 +108,17 @@ fun SelectChartPatternScreen(
     }
     val allChecked by viewModel.allPatternsChecked.collectAsState()
 
+    // Voltar e Home da barra e Voltar do sistema: este passo vem logo depois do menu.
+    fun leaveStep() {
+        saveSelectionIfChanged()
+        viewModel.setAllPatternsChecked(allChecked)
+        onNavigateBack()
+    }
+    BackHandler {
+        Log.d(TAG, "Voltar do sistema")
+        leaveStep()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -152,13 +164,11 @@ fun SelectChartPatternScreen(
                 ) {
                     val selected = patterns.filterIndexed { index, _ -> checkStates[index] }
                     IconButton(onClick = {
-                        saveSelectionIfChanged()
-                        viewModel.setAllPatternsChecked(allChecked)
                         Log.d(
                             TAG,
                             "Botão Voltar clicado, padrões selecionados: ${selected.map { it.id to it.getLocalized("name") }}"
                         )
-                        onNavigateBack()
+                        leaveStep()
                     }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
@@ -167,13 +177,11 @@ fun SelectChartPatternScreen(
                         )
                     }
                     IconButton(onClick = {
-                        saveSelectionIfChanged()
-                        viewModel.setAllPatternsChecked(allChecked)
                         Log.d(
                             TAG,
                             "Botão Home clicado, padrões selecionados: ${selected.map { it.id to it.getLocalized("name") }}"
                         )
-                        onNavigateBack()
+                        leaveStep()
                     }) {
                         Icon(
                             Icons.Default.Home,
@@ -267,6 +275,7 @@ fun SelectChartPatternScreen(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clickable {
+                                    saveSelectionIfChanged()
                                     onNavigateToDetails(pattern.id)
                                 }
                         )
