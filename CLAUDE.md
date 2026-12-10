@@ -52,7 +52,7 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
   1. Criar classe em `model/pattern/`, implementando `PatternDetector`, com a regra e sua fonte (Nison/Bulkowski/etc.) documentadas em KDoc no topo da classe.
   2. Registrar em `PatternDetectorRegistry.init` com o ID numérico.
   3. Adicionar testes em `PatternDetectionTest.kt` (positivo, negativo limítrofe, boundary).
-  4. Criar entrada do padrão no Firestore com nome/descrição/indicação/confiabilidade nos três locales.
+  4. Criar entrada do padrão no Firestore com nome/descrição/indicação/confiabilidade nos três locales, antes de publicar a versão que traz o detector: o app só usa a cópia local da lista quando ela tem todos os IDs do `PatternDetectorRegistry`, e sem o documento o passo 1 sem rede volta a esperar o servidor.
   5. Adicionar drawable do ícone do padrão.
 - **Antes de logar dados**: filtrar tokens, payloads completos e PII.
 - **Antes de marcar uma task como concluída**: rodar `./gradlew test`. Branch que toca `app/` ou `functions/`, antes de ir para `Em teste`: commitar; `/code-review <nível> main...HEAD` com o nível sempre digitado (sem ele, o comando reaproveita o último usado) — `medium` por padrão, `low` para diff pequeno só de UI; e `/revisao-pre-merge --card <id>`, que revisa em fork, sem o histórico da conversa. Corrigido algo, commitar e rodar `/revisao-pre-merge --rodada 2`, a última. O resumo dos dois vai no comentário do cartão.
