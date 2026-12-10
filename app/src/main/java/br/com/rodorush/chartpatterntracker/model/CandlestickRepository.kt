@@ -4,6 +4,7 @@ import br.com.rodorush.customlogs.Log
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.ktx.functions
 import com.google.firebase.ktx.Firebase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -95,6 +96,10 @@ class CandlestickRepository(
                     Log.d(TAG, "fetchCandlesticks($ticker,$timeframe): ${finalCandlesticks.size} velas (origem=$source, gravadas=${fetched.candles.size})")
                     finalCandlesticks
                 }
+            } catch (e: CancellationException) {
+                // Voltar, troca de seleção ou o tempo limite da varredura: não é erro, e o
+                // Log.e com a exceção viraria não fatal no Crashlytics.
+                throw e
             } catch (e: IntervalNotInPlanException) {
                 // Recusa esperada: a primeira do par vira breadcrumb em callUpdateCandlesticks;
                 // as seguintes vêm de RefusedPairs, sem chamar a função, só com Log.d.
@@ -156,6 +161,9 @@ class CandlestickRepository(
                 )
             }
             return response.remote
+        } catch (e: CancellationException) {
+            // Busca cancelada durante a chamada: passa adiante sem log, como em fetchCandlesticks.
+            throw e
         } catch (e: Exception) {
             if (e is FirebaseFunctionsException && isIntervalNotInPlan(e.code.name, e.details)) {
                 // Sem Throwable, fica só como breadcrumb e não vira não fatal no Crashlytics.
