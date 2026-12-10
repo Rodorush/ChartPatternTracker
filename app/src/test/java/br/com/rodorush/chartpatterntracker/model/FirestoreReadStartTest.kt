@@ -48,7 +48,7 @@ class FirestoreReadStartTest {
     }
 
     @Test
-    fun `no diario a leitura comeca na vela anterior a ultima`() {
+    fun `no diario a leitura comeca um dia antes da ultima vela`() {
         assertEquals(brt(2026, 12, 7), firestoreReadStart(brt(2026, 12, 8), "1d"))
     }
 

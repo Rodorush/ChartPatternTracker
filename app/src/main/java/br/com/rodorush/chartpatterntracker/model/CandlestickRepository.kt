@@ -39,9 +39,9 @@ class CandlestickRepository(
      * pode ter sido lida em formação e a versão fechada tem de substituí-la, e a que não veio de
      * novo sai, como a vela transitória que a Brapi põe no fim do intradiário, com o horário da
      * última cotação (depois do fechamento, a das 17:00), e retira depois. A resposta da função
-     * cobre a janela inteira; a do Firestore, de uma vela antes da última do Room em diante
-     * ([firestoreReadStart]), para alcançar a vela em formação que, no intradiário, fica antes da
-     * transitória. O que está antes desse trecho só sai, ou é regravado, numa leitura pela função.
+     * cobre a janela inteira; a do Firestore, de uma duração de vela antes da última do Room em
+     * diante ([firestoreReadStart]), para alcançar a vela em formação que, no intradiário, fica
+     * antes da transitória. O que está antes desse trecho só sai, ou é regravado, numa leitura pela função.
      * A vela lida por uma busca simultânea mais nova fica, e a resposta com item inválido só
      * regrava, sem apagar. Cada vela vai para o Room com o instante em que a função a leu da Brapi.
      *
@@ -229,11 +229,12 @@ internal suspend fun cancellationAsFailure(e: CancellationException): IllegalSta
 }
 
 /**
- * Início da leitura do Firestore e do trecho do Room que ela substitui: uma vela antes da última
- * do Room, para regravar também a anterior a ela. No intradiário, com o pregão aberto, a última
- * vela do Room é a transitória que a Brapi põe no fim da série, com o horário da última cotação,
- * e a vela em formação fica antes dela, a menos de uma duração. Lida a partir da transitória, a
- * versão fechada dessa vela só chegaria ao Room numa leitura pela função.
+ * Início da leitura do Firestore e do trecho do Room que ela substitui: uma duração de vela antes
+ * da última do Room. No intradiário, com o pregão aberto, a última vela do Room é a transitória
+ * que a Brapi põe no fim da série, com o horário da última cotação, e a vela em formação fica
+ * antes dela, a menos de uma duração: o recuo a alcança. Lida a partir da transitória, a versão
+ * fechada dessa vela só chegaria ao Room numa leitura pela função. No `1d`, no `1wk` e no `1mo`,
+ * a vela em formação é a última, e o recuo traz no máximo a anterior.
  *
  * @param latest início da última vela do Room, em ms epoch. `0` quando o Room não tem a série,
  * e então a leitura também começa em `0`.
