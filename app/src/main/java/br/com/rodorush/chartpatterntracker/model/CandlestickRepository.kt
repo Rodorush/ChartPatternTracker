@@ -38,12 +38,12 @@ class CandlestickRepository(
      * cobre ([CandlestickDao.replaceFrom]): a vela de mesmo horário é regravada, porque a última
      * pode ter sido lida em formação e a versão fechada tem de substituí-la, e a que não veio de
      * novo sai, como a vela transitória que a Brapi põe no fim do intradiário, com o horário da
-     * última cotação (depois do fechamento, a das 17:00), e retira depois. A
-     * resposta da função cobre a janela inteira; a do Firestore, da última vela do Room em
-     * diante, então a vela que ficou antes da última só sai, ou é regravada, numa leitura pela
-     * função. A vela lida por uma busca simultânea mais nova fica, e a resposta com
-     * item inválido só regrava, sem apagar. Cada vela vai para o Room com o instante em que a
-     * função a leu da Brapi.
+     * última cotação (depois do fechamento, a das 17:00), e retira depois. A resposta da função
+     * cobre a janela inteira; a do Firestore, de uma vela antes da última do Room em diante
+     * ([firestoreReadStart]), para alcançar a vela em formação que, no intradiário, fica antes da
+     * transitória. O que está antes desse trecho só sai, ou é regravado, numa leitura pela função.
+     * A vela lida por uma busca simultânea mais nova fica, e a resposta com item inválido só
+     * regrava, sem apagar. Cada vela vai para o Room com o instante em que a função a leu da Brapi.
      *
      * @param range não é usado: a função busca sempre 3 meses.
      * @throws IntervalNotInPlanException quando o plano do token da Brapi recusa o par.
@@ -62,7 +62,8 @@ class CandlestickRepository(
                     Log.d(TAG, "fetchCandlesticks($ticker,$timeframe): cache local com ${existingCandlesticks.size} velas")
                     existingCandlesticks
                 } else {
-                    val remote = firestoreService.fetchCandlesticks(ticker, timeframe, latest, today)
+                    val readStart = firestoreReadStart(latest, timeframe)
+                    val remote = firestoreService.fetchCandlesticks(ticker, timeframe, readStart, today)
                     val remoteUpToDate = remote.candles.isNotEmpty() &&
                         CandleFreshness.isUpToDate(remote.candles.last().time, remote.fetchedAt, today, timeframe)
                     // Com o Firestore desatualizado, vale só a resposta da função: ela traz os
@@ -84,8 +85,8 @@ class CandlestickRepository(
                     if (fetched.candles.isNotEmpty()) {
                         val entities = fetched.candles.toEntities(ticker, timeframe, fetched.fetchedAt)
                         if (fetched.complete) {
-                            // A função traz a janela inteira; a consulta ao Firestore começa em latest.
-                            val windowStart = if (remoteUpToDate) latest else fetched.candles.minOf { it.time }
+                            // A função traz a janela inteira; a consulta ao Firestore começa em readStart.
+                            val windowStart = if (remoteUpToDate) readStart else fetched.candles.minOf { it.time }
                             dao.replaceFrom(ticker, timeframe, windowStart, fetched.fetchedAt, entities)
                         } else {
                             // O item inválido pode ser uma vela que o Room tem boa: só regrava.
@@ -225,4 +226,22 @@ class CandlestickRepository(
 internal suspend fun cancellationAsFailure(e: CancellationException): IllegalStateException {
     currentCoroutineContext().ensureActive()
     return IllegalStateException("Task do Firebase cancelada com a busca ativa", e)
+}
+
+/**
+ * Início da leitura do Firestore e do trecho do Room que ela substitui: uma vela antes da última
+ * do Room, para regravar também a anterior a ela. No intradiário, com o pregão aberto, a última
+ * vela do Room é a transitória que a Brapi põe no fim da série, com o horário da última cotação,
+ * e a vela em formação fica antes dela, a menos de uma duração. Lida a partir da transitória, a
+ * versão fechada dessa vela só chegaria ao Room numa leitura pela função.
+ *
+ * @param latest início da última vela do Room, em ms epoch. `0` quando o Room não tem a série,
+ * e então a leitura também começa em `0`.
+ * @param timeframe intervalo no formato da Brapi, como em [TimeframeItem.value]. Fora de
+ * [TimeframeItem.availableTimeframes], a leitura começa em [latest].
+ * @return o início, em ms epoch, nunca negativo.
+ */
+internal fun firestoreReadStart(latest: Long, timeframe: String): Long {
+    val duration = TimeframeItem.fromValue(timeframe)?.durationMillis ?: return latest
+    return (latest - duration).coerceAtLeast(0L)
 }
