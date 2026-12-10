@@ -276,6 +276,8 @@ O instante da leitura na Brapi acompanha a vela nas duas camadas: `fetchedAt` no
 
 A lista de ativos da seleção vem do `/quote/list` da Brapi, e a última carga fica num arquivo do aparelho (`brapi_quote_list.json`, em `filesDir`). A Brapi entrega a lista em páginas de até 2.000 ativos, e o app pede todas, em ordem de nome, porque a ordem padrão, por volume, muda durante o pregão e faz um ativo trocar de página entre uma chamada e outra. A lista que para antes da última página não substitui a salva: a página depois da primeira que falha, que vem sem `stocks` ou vazia com `hasNextPage`, ou mais de 10 páginas. O papel e o seu fracionário têm o mesmo nome, e a Brapi não garante a ordem entre eles, então um deles pode faltar na virada da página. Essa lista é gravada assim mesmo, e o app registra um aviso no Crashlytics quando ela fica menor que o `totalCount` da Brapi. Sem rede, a seleção de ativos abre com essa lista, e a varredura segue pelas camadas acima. A tela de cotações não usa a cópia, para não mostrar preço velho como atual. O código está em `util/provider/BrapiAssetsProvider.kt`.
 
+A lista de padrões da seleção e a Descrição do Padrão leem primeiro a cópia local do Firestore e abrem com ela, também sem rede. A leitura no servidor só atualiza a cópia para a próxima vez, então uma mudança em `candlestick_patterns` aparece na entrada seguinte. Os padrões só mudam junto com o app, porque cada um precisa do seu detector. Sem cópia no aparelho, a tela espera o servidor. O código está em `util/provider/FirebasePatternProvider.kt`.
+
 ---
 
 ## Stack tecnológico
