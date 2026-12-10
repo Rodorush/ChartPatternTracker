@@ -2,33 +2,104 @@ package br.com.rodorush.chartpatterntracker.util.provider
 
 import br.com.rodorush.chartpatterntracker.model.PatternItem
 import br.com.rodorush.chartpatterntracker.util.provider.interfaces.PatternProvider
+import br.com.rodorush.customlogs.Log
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
 
+/**
+ * Padrões da coleção `candlestick_patterns`, lidos primeiro da cópia local do Firestore
+ * ([readCacheFirst]): sem rede, a tela abre com ela.
+ */
 class FirebasePatternProvider : PatternProvider {
+    private val patterns get() = FirebaseFirestore.getInstance().collection("candlestick_patterns")
+
     override fun fetchPatterns(onResult: (List<PatternItem>) -> Unit) {
-        val db = FirebaseFirestore.getInstance()
-        db.collection("candlestick_patterns")
-            .get()
-            .addOnSuccessListener { documents ->
-                val patterns = documents.mapNotNull { it.toObject(PatternItem::class.java) }
-                onResult(patterns)
-            }
-            .addOnFailureListener { onResult(emptyList()) }
+        readCacheFirst(
+            readCache = { onRead ->
+                patterns.get(Source.CACHE)
+                    .addOnSuccessListener { snapshot ->
+                        val cached = snapshot.toPatterns()
+                        Log.d(TAG, "${cached.size} padrões da cópia local")
+                        onRead(cached.ifEmpty { null })
+                    }
+                    .addOnFailureListener { onRead(null) }
+            },
+            readServer = { onRead ->
+                patterns.get()
+                    .addOnSuccessListener { snapshot ->
+                        val loaded = snapshot.toPatterns()
+                        Log.d(TAG, "${loaded.size} padrões do servidor")
+                        onRead(loaded)
+                    }
+                    .addOnFailureListener { e ->
+                        Log.w(TAG, "Padrões não vieram do servidor: ${e.message}")
+                        onRead(null)
+                    }
+            },
+            onResult = { onResult(it.orEmpty()) }
+        )
     }
 
     override fun fetchPatternById(patternId: String, onResult: (PatternItem?) -> Unit) {
-        val db = FirebaseFirestore.getInstance()
-        db.collection("candlestick_patterns")
-            .document(patternId)
-            .get()
-            .addOnSuccessListener { document ->
-                if (document != null && document.exists()) {
-                    val pattern = document.toObject(PatternItem::class.java)
-                    onResult(pattern)
-                } else {
-                    onResult(null)
-                }
-            }
-            .addOnFailureListener { onResult(null) }
+        val document = patterns.document(patternId)
+        readCacheFirst(
+            readCache = { onRead ->
+                document.get(Source.CACHE)
+                    .addOnSuccessListener { snapshot ->
+                        val cached = snapshot.takeIf { it.exists() }?.toObject(PatternItem::class.java)
+                        Log.d(TAG, "Padrão $patternId ${if (cached != null) "da" else "fora da"} cópia local")
+                        onRead(cached)
+                    }
+                    .addOnFailureListener { onRead(null) }
+            },
+            readServer = { onRead ->
+                document.get()
+                    .addOnSuccessListener { snapshot ->
+                        Log.d(TAG, "Padrão $patternId do servidor")
+                        onRead(snapshot.takeIf { it.exists() }?.toObject(PatternItem::class.java))
+                    }
+                    .addOnFailureListener { e ->
+                        Log.w(TAG, "Padrão $patternId não veio do servidor: ${e.message}")
+                        onRead(null)
+                    }
+            },
+            onResult = onResult
+        )
+    }
+
+    private fun QuerySnapshot.toPatterns(): List<PatternItem> =
+        documents.mapNotNull { it.toObject(PatternItem::class.java) }
+
+    companion object {
+        private const val TAG = "FirebasePatternProvider"
+    }
+}
+
+/**
+ * Entrega a cópia local quando ela existe e deixa a leitura no servidor só para atualizá-la para
+ * a próxima vez; sem a cópia, entrega o que o servidor devolver. [onResult] é chamado uma vez só.
+ *
+ * O `get()` sem `Source` do Firestore pode esperar o servidor por minutos sem rede, mesmo com a
+ * cópia no aparelho. Os padrões só mudam junto com o app, então a cópia basta para abrir a tela.
+ * Uma segunda entrega recriaria a lista na tela e apagaria as marcações ainda não gravadas.
+ *
+ * @param readCache lê a cópia local e passa `null` quando ela não tem o dado ou a leitura falha.
+ * @param readServer lê no servidor e passa `null` quando a leitura falha.
+ * @param onResult recebe a cópia ou, sem ela, o resultado do servidor. Sem cópia e sem servidor
+ * que responda, não é chamado até o servidor responder.
+ */
+internal fun <T : Any> readCacheFirst(
+    readCache: (onRead: (T?) -> Unit) -> Unit,
+    readServer: (onRead: (T?) -> Unit) -> Unit,
+    onResult: (T?) -> Unit
+) {
+    readCache { cached ->
+        if (cached != null) {
+            onResult(cached)
+            readServer { }
+        } else {
+            readServer(onResult)
+        }
     }
 }
