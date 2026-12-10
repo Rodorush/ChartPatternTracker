@@ -6,6 +6,7 @@ import br.com.rodorush.chartpatterntracker.util.provider.interfaces.PatternProvi
 import br.com.rodorush.customlogs.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SnapshotMetadata
 import com.google.firebase.firestore.Source
 
 /**
@@ -32,7 +33,7 @@ class FirebasePatternProvider : PatternProvider {
                 patterns.get()
                     .addOnSuccessListener { snapshot ->
                         val loaded = snapshot.toPatterns()
-                        Log.d(TAG, "${loaded.size} padrões do servidor")
+                        Log.d(TAG, "${loaded.size} padrões ${snapshot.metadata.origin()}")
                         onRead(loaded)
                     }
                     .addOnFailureListener { e ->
@@ -59,7 +60,7 @@ class FirebasePatternProvider : PatternProvider {
             readServer = { onRead ->
                 document.get()
                     .addOnSuccessListener { snapshot ->
-                        Log.d(TAG, "Padrão $patternId do servidor")
+                        Log.d(TAG, "Padrão $patternId ${snapshot.metadata.origin()}")
                         onRead(snapshot.takeIf { it.exists() }?.toObject(PatternItem::class.java))
                     }
                     .addOnFailureListener { e ->
@@ -73,6 +74,10 @@ class FirebasePatternProvider : PatternProvider {
 
     private fun QuerySnapshot.toPatterns(): List<PatternItem> =
         documents.mapNotNull { it.toObject(PatternItem::class.java) }
+
+    /** Sem rede, o `get()` padrão acaba devolvendo a cópia local, e o log diz isso. */
+    private fun SnapshotMetadata.origin() =
+        if (isFromCache) "da leitura padrão, servida pela cópia local" else "do servidor"
 
     companion object {
         private const val TAG = "FirebasePatternProvider"
