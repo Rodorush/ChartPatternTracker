@@ -1,6 +1,9 @@
 package br.com.rodorush.chartpatterntracker.util.provider
 
+import br.com.rodorush.chartpatterntracker.model.PatternItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CacheFirstReadTest {
@@ -48,5 +51,26 @@ class CacheFirstReadTest {
 
         assertEquals(listOf<String?>("cópia"), results)
         assertEquals(1, serverReads)
+    }
+
+    private val detectorIds = listOf("1", "9", "49")
+
+    private fun patterns(vararg ids: String) = ids.map { PatternItem(id = it) }
+
+    @Test
+    fun `copia com todos os padroes detectados serve mesmo com padrao a mais`() {
+        assertTrue(patterns("1", "9", "49").coversDetectors(detectorIds))
+        assertTrue(patterns("1", "9", "49", "99").coversDetectors(detectorIds))
+    }
+
+    @Test
+    fun `copia sem um padrao detectado nao serve`() {
+        assertFalse(patterns("1", "9").coversDetectors(detectorIds))
+    }
+
+    @Test
+    fun `copia vazia nao serve`() {
+        assertFalse(patterns().coversDetectors(detectorIds))
+        assertFalse(patterns().coversDetectors(emptyList()))
     }
 }

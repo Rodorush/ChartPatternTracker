@@ -1,6 +1,7 @@
 package br.com.rodorush.chartpatterntracker.util.provider
 
 import br.com.rodorush.chartpatterntracker.model.PatternItem
+import br.com.rodorush.chartpatterntracker.model.pattern.PatternDetectorRegistry
 import br.com.rodorush.chartpatterntracker.util.provider.interfaces.PatternProvider
 import br.com.rodorush.customlogs.Log
 import com.google.firebase.firestore.FirebaseFirestore
@@ -9,7 +10,8 @@ import com.google.firebase.firestore.Source
 
 /**
  * Padrões da coleção `candlestick_patterns`, lidos primeiro da cópia local do Firestore
- * ([readCacheFirst]): sem rede, a tela abre com ela.
+ * ([readCacheFirst]): sem rede, a tela abre com ela. A lista usa a cópia só quando ela está
+ * completa ([coversDetectors]).
  */
 class FirebasePatternProvider : PatternProvider {
     private val patterns get() = FirebaseFirestore.getInstance().collection("candlestick_patterns")
@@ -20,8 +22,9 @@ class FirebasePatternProvider : PatternProvider {
                 patterns.get(Source.CACHE)
                     .addOnSuccessListener { snapshot ->
                         val cached = snapshot.toPatterns()
-                        Log.d(TAG, "${cached.size} padrões da cópia local")
-                        onRead(cached.ifEmpty { null })
+                        val complete = cached.coversDetectors(PatternDetectorRegistry.registeredIds())
+                        Log.d(TAG, "${cached.size} padrões da cópia local${if (complete) "" else ", incompleta"}")
+                        onRead(cached.takeIf { complete })
                     }
                     .addOnFailureListener { onRead(null) }
             },
@@ -77,11 +80,20 @@ class FirebasePatternProvider : PatternProvider {
 }
 
 /**
+ * A cópia local da lista serve só se traz todos os padrões que o app detecta. A cópia parcial,
+ * de documentos lidos um a um ou em parte descartados pelo Firestore, e a de antes de uma versão
+ * do app com padrão novo vão ao servidor.
+ */
+internal fun List<PatternItem>.coversDetectors(detectorIds: Collection<String>): Boolean =
+    isNotEmpty() && map { it.id }.containsAll(detectorIds)
+
+/**
  * Entrega a cópia local quando ela existe e deixa a leitura no servidor só para atualizá-la para
  * a próxima vez; sem a cópia, entrega o que o servidor devolver. [onResult] é chamado uma vez só.
  *
  * O `get()` sem `Source` do Firestore pode esperar o servidor por minutos sem rede, mesmo com a
- * cópia no aparelho. Os padrões só mudam junto com o app, então a cópia basta para abrir a tela.
+ * cópia no aparelho. Os padrões só mudam junto com o app, que precisa do detector de cada um, então
+ * a cópia completa basta para abrir a tela, e a edição de um texto aparece na entrada seguinte.
  * Uma segunda entrega recriaria a lista na tela e apagaria as marcações ainda não gravadas.
  *
  * @param readCache lê a cópia local e passa `null` quando ela não tem o dado ou a leitura falha.
