@@ -4,7 +4,10 @@ import br.com.rodorush.customlogs.Log
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.ktx.functions
 import com.google.firebase.ktx.Firebase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import br.com.rodorush.chartpatterntracker.BuildConfig
@@ -99,7 +102,8 @@ class CandlestickRepository(
                 // Recusa esperada: a primeira do par vira breadcrumb em callUpdateCandlesticks;
                 // as seguintes vêm de RefusedPairs, sem chamar a função, só com Log.d.
                 throw e
-            } catch (e: Exception) {
+            } catch (caught: Exception) {
+                val e = if (caught is CancellationException) cancellationAsFailure(caught) else caught
                 Log.e(
                     TAG,
                     "Erro em fetchCandlesticks",
@@ -156,7 +160,8 @@ class CandlestickRepository(
                 )
             }
             return response.remote
-        } catch (e: Exception) {
+        } catch (caught: Exception) {
+            val e = if (caught is CancellationException) cancellationAsFailure(caught) else caught
             if (e is FirebaseFunctionsException && isIntervalNotInPlan(e.code.name, e.details)) {
                 // Sem Throwable, fica só como breadcrumb e não vira não fatal no Crashlytics.
                 // O par vai no texto, não em pares chave/valor: esses viram custom keys, que
@@ -205,4 +210,19 @@ class CandlestickRepository(
         const val ONE_DAY_MS = 24L * 60 * 60 * 1000
         const val NINETY_DAYS_MS = 90L * ONE_DAY_MS
     }
+}
+
+/**
+ * Separa os dois cancelamentos que o `await()` de uma Task do Firebase lança como
+ * [CancellationException]. O da coroutine (Voltar, troca de seleção, tempo limite da varredura)
+ * é relançado aqui, para passar adiante sem log: com `Log.e` e a exceção, viraria não fatal no
+ * Crashlytics. Com a coroutine ativa, quem cancelou foi a própria Task, e isso é falha comum.
+ *
+ * @return a falha que substitui o cancelamento da Task, sem ser [CancellationException], para
+ * quem chama registrá-la e cair na próxima fonte.
+ * @throws CancellationException quando a coroutine foi cancelada.
+ */
+internal suspend fun cancellationAsFailure(e: CancellationException): IllegalStateException {
+    currentCoroutineContext().ensureActive()
+    return IllegalStateException("Task do Firebase cancelada com a busca ativa", e)
 }
