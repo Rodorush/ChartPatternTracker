@@ -109,6 +109,7 @@ A varredura em três passos e o que ela devolve:
 
 ### Rastreamento (screening)
 - Wizard de **três passos**: padrões → ativos → timeframes.
+- As marcações e a busca de um passo aberto sobrevivem à troca de tema, de idioma ou do tamanho da fonte, que recria a tela.
 - Detecção paralela em corrotinas (`Dispatchers.Default`).
 - Resultados com indicação visual de tendência (alta/baixa, continuação/reversão) e estrelas de confiabilidade.
 - O botão de buscar de novo, na barra inferior dos resultados, refaz a varredura com a mesma seleção, como depois de uma falha passageira de rede. O par que falhar de novo volta ao aviso, mesmo que o aviso tenha sido fechado.
@@ -525,7 +526,7 @@ Os testes unitários ficam em `app/src/test/java/br/com/rodorush/chartpatterntra
 ./gradlew test
 ```
 
-Os testes usam JUnit 4. Os instrumentados ficam em `app/src/androidTest` e rodam no aparelho: o `CandlestickDaoTest` confere o cache de velas no SQLite, com o banco em memória. Com o app instalado (`./gradlew installDebug`) e o aparelho no `adb`:
+Os testes usam JUnit 4. Os instrumentados ficam em `app/src/androidTest` e rodam no aparelho: o `CandlestickDaoTest` confere o cache de velas no SQLite, com o banco em memória, e o `StepChecksRestorationTest`, as marcações dos passos da varredura depois da recriação da tela. Com o app instalado (`./gradlew installDebug`) e o aparelho no `adb`:
 
 ```bash
 ./gradlew assembleDebugAndroidTest
@@ -533,7 +534,7 @@ adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.
 adb shell am instrument -w br.com.rodorush.chartpatterntracker.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-O app segue instalado depois, com a sessão e o cache. Espresso e Compose Test estão nas dependências, ainda sem teste de tela.
+O app segue instalado depois, com a sessão e o cache. O Compose Test sincroniza pela Espresso, que no Android 17 pede a `espresso-core` 3.7.0 ou mais nova: a 3.6.1 procura por reflexão o `InputManager.getInstance`, que o sistema removeu, e derruba todo teste de tela antes de ele começar.
 
 ---
 
