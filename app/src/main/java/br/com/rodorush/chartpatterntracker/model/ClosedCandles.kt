@@ -15,18 +15,22 @@ private const val DAY_MS = 24 * 60 * 60_000L
  * - No intradiário, a vela transitória que a Brapi põe no fim de todo intradiário no range de
  *   3 meses, com o horário da última cotação, os quatro preços iguais e volume 0 (medido em
  *   08/12/2026 com VALE3 e PETR4). Para os detectores ela é um Doji perfeito, e a das 17:00 fica
- *   na série até o pregão seguinte. Depois dela, sai a vela cujo início mais a duração do
- *   [TimeframeItem] ainda não passou em [now].
+ *   na série até o pregão seguinte. Depois dela, sai a última vela real enquanto o pregão dela
+ *   não fechou ([B3Calendar.settlementOf], 19:00). Durante o pregão, ela é a vela em formação ou
+ *   a que foi lida antes de a seguinte existir. A série lida com o pregão aberto vale no Room
+ *   pelo intervalo de releitura ([CandleFreshness.isWithinReread]), e a vela lida pela metade
+ *   seguiria parcial depois de vencer o horário dela. A última do dia também espera as 19:00,
+ *   como a diária, que a Brapi ainda muda depois do fim da negociação. A vela que já tinha a
+ *   seguinte na leitura estava fechada quando foi lida. Também sai a vela cujo início mais a
+ *   duração do [TimeframeItem] ainda não passou em [now].
  * - No `1d`, no `1wk` e no `1mo`, a vela cujo período (o dia, a semana ou o mês) ainda tem
- *   pregão que fecha depois de [now] ([B3Calendar.settlementOf]): a do dia até as 19:00, a da
- *   semana até o fechamento do último pregão dela, a do mês até o do último pregão do mês.
+ *   pregão que fecha depois de [now]: a do dia até as 19:00, a da semana até o fechamento do
+ *   último pregão dela e a do mês até o do último pregão do mês. A série lida antes do fechamento
+ *   já não vale no Room depois dele ([CandleFreshness.isUpToDate]) e é relida.
  *
- * A regra olha o relógio, não o instante em que a vela foi lida. A vela lida pela metade conta
- * como fechada assim que o período dela vence, mesmo que a série ainda não tenha sido relida.
- * No intradiário isso acontece enquanto o Room vale pelo intervalo de releitura
- * ([CandleFreshness.isWithinReread]), no máximo uma duração de vela, com mínimo de 15 min. Na
- * série vencida do Room, a vela pode ter sido lida pela metade em outro dia, e a tela já avisa
- * que essa série pode estar desatualizada.
+ * A série vencida do Room pode trazer uma vela lida pela metade em outro dia, e ela conta como
+ * fechada. A tela já avisa que essa série pode estar desatualizada. A regra conta no relógio do
+ * aparelho: adiantado, ele solta a vela antes do fechamento.
  *
  * @param candles série em ordem crescente de horário.
  * @param timeframe intervalo no formato da Brapi, como em [TimeframeItem.value]. Fora de
@@ -35,13 +39,18 @@ private const val DAY_MS = 24 * 60 * 60_000L
  */
 internal fun closedCandles(candles: List<Candlestick>, timeframe: String, now: Long): List<Candlestick> {
     val duration = TimeframeItem.fromValue(timeframe)?.durationMillis ?: return candles
+    val nowInstant = Instant.ofEpochMilli(now)
     if (duration < DAY_MS) {
         val real = if (candles.lastOrNull()?.isTransitory() == true) candles.dropLast(1) else candles
-        return real.dropLastWhile { it.time + duration > now }
+        val last = real.lastOrNull() ?: return real
+        val lastSettled = !B3Calendar.settlementOf(dayOf(last.time)).isAfter(nowInstant)
+        val settled = if (lastSettled) real else real.dropLast(1)
+        return settled.dropLastWhile { it.time + duration > now }
     }
-    val nowInstant = Instant.ofEpochMilli(now)
     return candles.dropLastWhile { hasSessionToSettle(it.time, timeframe, nowInstant) }
 }
+
+private fun dayOf(time: Long): LocalDate = Instant.ofEpochMilli(time).atZone(B3Calendar.ZONE).toLocalDate()
 
 /** Os quatro preços iguais e volume 0 ou ausente: a assinatura da vela transitória. */
 private fun Candlestick.isTransitory(): Boolean =
@@ -49,8 +58,7 @@ private fun Candlestick.isTransitory(): Boolean =
 
 /** Se o período da vela que começa em [candleTime] ainda tem pregão que fecha depois de [now]. */
 private fun hasSessionToSettle(candleTime: Long, timeframe: String, now: Instant): Boolean {
-    val candleDay = Instant.ofEpochMilli(candleTime).atZone(B3Calendar.ZONE).toLocalDate()
-    val start = periodStart(candleDay, timeframe)
+    val start = periodStart(dayOf(candleTime), timeframe)
     val end = periodEnd(start, timeframe)
     return generateSequence(start) { it.plusDays(1) }
         .takeWhile { !it.isAfter(end) }

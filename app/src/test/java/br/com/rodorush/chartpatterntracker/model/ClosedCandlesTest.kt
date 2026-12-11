@@ -71,10 +71,24 @@ class ClosedCandlesTest {
     }
 
     @Test
-    fun `vela horaria sai ate completar a hora`() {
-        val hourly = listOf(candle(brt(2026, 12, 11, 9, 0)), candle(brt(2026, 12, 11, 10, 0)))
-        assertEquals(times(hourly.dropLast(1)), times(closedCandles(hourly, "1h", brt(2026, 12, 11, 10, 30))))
-        assertEquals(times(hourly), times(closedCandles(hourly, "1h", brt(2026, 12, 11, 11, 0))))
+    fun `vela horaria em formacao sai e a anterior fica`() {
+        val hourly = listOf(candle(brt(2026, 12, 11, 10, 0)), candle(brt(2026, 12, 11, 11, 0)))
+        assertEquals(listOf(brt(2026, 12, 11, 10, 0)), times(closedCandles(hourly, "1h", brt(2026, 12, 11, 11, 30))))
+    }
+
+    @Test
+    fun `vela horaria lida pela metade segue fora depois da hora ate chegar a seguinte`() {
+        // Lida às 10:05 com 5 min de negócio; às 11:02 o Room ainda vale pelo intervalo de releitura.
+        val readAt1005 = listOf(candle(brt(2026, 12, 10, 16, 0)), candle(brt(2026, 12, 11, 10, 0)))
+        assertEquals(listOf(brt(2026, 12, 10, 16, 0)), times(closedCandles(readAt1005, "1h", brt(2026, 12, 11, 11, 2))))
+    }
+
+    @Test
+    fun `ultima vela horaria do dia espera o fechamento das 19h`() {
+        val hourly = listOf(candle(brt(2026, 12, 11, 15, 0)), candle(brt(2026, 12, 11, 16, 0)))
+        assertEquals(listOf(brt(2026, 12, 11, 15, 0)), times(closedCandles(hourly, "1h", brt(2026, 12, 11, 17, 20))))
+        assertEquals(listOf(brt(2026, 12, 11, 15, 0)), times(closedCandles(hourly, "1h", brt(2026, 12, 11, 18, 59))))
+        assertEquals(times(hourly), times(closedCandles(hourly, "1h", brt(2026, 12, 11, 19, 0))))
     }
 
     @Test
