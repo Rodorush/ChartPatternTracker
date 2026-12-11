@@ -71,10 +71,16 @@ internal object CandleFreshness {
     /** Duração da vela de [timeframe] quando é menor que um dia; `null` no 1d, 1wk, 1mo e no desconhecido. */
     private fun intradayDuration(timeframe: String): Long? =
         TimeframeItem.fromValue(timeframe)?.durationMillis?.takeIf { it < DAY_MS }
+}
 
-    private fun periodStart(day: LocalDate, timeframe: String): LocalDate = when (timeframe) {
-        "1wk" -> day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        "1mo" -> day.withDayOfMonth(1)
-        else -> day
-    }
+/**
+ * Primeiro dia do período da vela que cai em [day]: a segunda-feira da semana no `1wk`, o dia 1
+ * no `1mo` e o próprio dia nos demais.
+ *
+ * @param timeframe intervalo no formato da Brapi, como em [TimeframeItem.value].
+ */
+internal fun periodStart(day: LocalDate, timeframe: String): LocalDate = when (timeframe) {
+    "1wk" -> day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    "1mo" -> day.withDayOfMonth(1)
+    else -> day
 }

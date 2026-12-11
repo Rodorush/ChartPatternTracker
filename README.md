@@ -111,20 +111,21 @@ A varredura em três passos e o que ela devolve:
 - Wizard de **três passos**: padrões → ativos → timeframes.
 - As marcações e a busca de um passo aberto sobrevivem à troca de tema, de idioma ou do tamanho da fonte, que recria a tela.
 - Detecção paralela em corrotinas (`Dispatchers.Default`).
+- A detecção só considera velas fechadas (`model/ClosedCandles.kt`). Fica de fora a vela do período em andamento: a do dia até as 19:00, e a da semana e a do mês até as 19:00 do último pregão delas. No intradiário, fica de fora a última vela do pregão, até que o pregão feche às 19:00 ou uma releitura traga a vela seguinte. Essa vela pode estar em formação, ou ter sido lida pela metade numa série que o cache ainda segura. Também fica de fora a vela transitória do fim do intradiário ([Estratégia de cache em camadas](#estratégia-de-cache-em-camadas)). Assim, o padrão não some na releitura quando a vela fechada substitui a parcial. A exceção é a série vencida do Room, que a tela já avisa.
 - Resultados com indicação visual de tendência (alta/baixa, continuação/reversão) e estrelas de confiabilidade.
 - O botão de buscar de novo, na barra inferior dos resultados, refaz a varredura com a mesma seleção, como depois de uma falha passageira de rede. O par que falhar de novo volta ao aviso, mesmo que o aviso tenha sido fechado.
 
 ### Visualização de gráfico
 - Gráfico de candlestick interativo (`ChartDetailScreen`).
 - 90 dias de histórico OHLCV.
-- Marcação automática das ocorrências detectadas.
+- Marcação automática das ocorrências detectadas. O gráfico mostra também a vela em formação e a transitória, sem destaque nelas.
 - Sem série para mostrar, um aviso no idioma do app diz o motivo: a série veio sem velas, o plano do token da Brapi não libera o tempo gráfico para o ativo, ou nenhuma fonte respondeu.
 
 ### Cotações em tempo real
 - Tela `RealTimeQuotesScreen` para preços atualizados.
 
 ### Configurações
-- Modo de exibição de padrões (todos vs. apenas recentes).
+- Modo de exibição de padrões (todos vs. apenas recentes). O "apenas recentes" mostra o padrão que termina na última vela fechada.
 - Seleção de fonte de dados (Brapi, Mock, AlphaVantage).
 - Persistência via `SharedPreferences`.
 
@@ -268,7 +269,7 @@ A série em cache vale enquanto cumprir duas condições, decididas em `model/Ca
 - **Nenhum pregão da B3 abriu depois do período da última vela:** o dia, a semana no `1wk` e o mês no `1mo`. Fim de semana, feriado e o horário antes da abertura não contam, então a vela do último pregão basta e a Cloud Function não é chamada à toa.
 - **Ela foi lida da Brapi depois do último fechamento.** A Brapi devolve a vela do período em andamento, então a série lida com o pregão aberto traz uma vela parcial: a última no `1d`, no `1wk` e no `1mo` e, no intradiário, a penúltima, antes da vela transitória descrita abaixo. Depois do fechamento a série é buscada mais uma vez, e a vela fechada substitui a parcial no Room, venha a releitura da função ou do Firestore. Por isso `1wk` e `1mo` também são buscados uma vez por pregão.
 
-Durante o pregão, a série lida nele vale também por um intervalo de releitura, mesmo sem a vela nova: a duração da vela no intradiário, com mínimo de 15 min, e 15 min no `1d`, no `1wk` e no `1mo`. Assim a função não é chamada em toda busca do par cuja leitura não trouxe a vela do dia: a Brapi publica a vela diária cerca de 1h10 depois da abertura, e o ativo sem negócio não ganha vela. No intradiário, a vela do dia não basta: passado o intervalo, a série é buscada de novo e ganha as velas novas. Cada releitura desconta 1 da cota diária de 300 chamadas: quem busca o mesmo par sem parar, das 10:00 às 19:00, gasta nele até 9 chamadas no 1h e até 36 no 15m ou menos, e também no `1d`, no `1wk` e no `1mo` do ativo que passa o dia sem negócio. O `1d`, o `1wk` e o `1mo` ficam com a vela do período, em formação, até o fechamento. Para o app, o pregão vai da abertura às 19:00, então entre o fim da negociação e as 19:00 o intradiário ainda é relido a cada intervalo. O intervalo conta do instante da leitura, que é a hora do servidor da função. Para que, durante o pregão, ele não dependa do relógio do aparelho estar certo, o app também lembra, enquanto está aberto, a hora da última chamada que trouxe velas de cada par, no relógio do aparelho (`model/RecentCalls.kt`).
+Durante o pregão, a série lida nele vale também por um intervalo de releitura, mesmo sem a vela nova: a duração da vela no intradiário, com mínimo de 15 min, e 15 min no `1d`, no `1wk` e no `1mo`. Assim a função não é chamada em toda busca do par cuja leitura não trouxe a vela do dia: a Brapi publica a vela diária cerca de 1h10 depois da abertura, e o ativo sem negócio não ganha vela. No intradiário, a vela do dia não basta: passado o intervalo, a série é buscada de novo e ganha as velas novas. Cada releitura desconta 1 da cota diária de 300 chamadas: quem busca o mesmo par sem parar, das 10:00 às 19:00, gasta nele até 9 chamadas no 1h e até 36 no 15m ou menos, e também no `1d`, no `1wk` e no `1mo` do ativo que passa o dia sem negócio. O `1d`, o `1wk` e o `1mo` ficam com a vela do período, em formação, até o fechamento, e a detecção de padrões não a considera. Para o app, o pregão vai da abertura às 19:00, então entre o fim da negociação e as 19:00 o intradiário ainda é relido a cada intervalo. O intervalo conta do instante da leitura, que é a hora do servidor da função. Para que, durante o pregão, ele não dependa do relógio do aparelho estar certo, o app também lembra, enquanto está aberto, a hora da última chamada que trouxe velas de cada par, no relógio do aparelho (`model/RecentCalls.kt`).
 
 A série que a Cloud Function devolve sem velas não entra em nenhuma camada. É a do ativo sem negócios no período e a do par cujos itens a Brapi manda sem preço, que a função descarta, como o `open: null` de todos os itens do `1d` e do `1wk` de alguns ETFs de renda fixa. O app lembra o par enquanto está aberto e não chama a função de novo até o próximo fechamento (`model/EmptyPairs.kt`). A Brapi direta também não é consultada, porque repetiria a mesma consulta.
 

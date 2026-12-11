@@ -125,4 +125,10 @@ class B3CalendarTest {
         assertNull(B3Calendar.currentSessionStart(brt(2026, 2, 18, 12, 59)))
         assertEquals(brt(2026, 2, 18, 13, 0), B3Calendar.currentSessionStart(brt(2026, 2, 18, 13, 0)))
     }
+
+    @Test
+    fun `fechamento de um pregao e o dia as 19h`() {
+        assertEquals(brt(2026, 12, 11, 19, 0), B3Calendar.settlementOf(day(2026, 12, 11)))
+        assertEquals(brt(2026, 2, 18, 19, 0), B3Calendar.settlementOf(day(2026, 2, 18)))
+    }
 }
