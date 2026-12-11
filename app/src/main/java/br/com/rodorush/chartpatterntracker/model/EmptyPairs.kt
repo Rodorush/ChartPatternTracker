@@ -8,9 +8,11 @@ import java.util.concurrent.ConcurrentHashMap
  * Pares de ativo e tempo gráfico para os quais a `updateCandlesticks` acabou de responder sem
  * velas, enquanto o processo do app vive.
  *
- * Para o ativo sem negócios no período, a Brapi responde 200 sem velas. Nada vai para o Room nem
- * para o Firestore, e [CandleFreshness] nunca dá a série como atualizada: sem este registro, cada
- * busca do par chamaria a função de novo, e cada chamada desconta 1 da cota diária do usuário.
+ * Para o ativo sem negócios no período, a Brapi responde 200 sem velas. A função também responde
+ * sem velas quando descarta todos os itens por falta de preço, como o `open: null` do `1d` e do
+ * `1wk` de alguns ETFs de renda fixa. Nada vai para o Room nem para o Firestore, e
+ * [CandleFreshness] nunca dá a série como atualizada: sem este registro, cada busca do par
+ * chamaria a função de novo, e cada chamada desconta 1 da cota diária do usuário.
  *
  * A resposta vazia vale até o próximo fechamento da B3 ([B3Calendar.lastSettlement]), o mesmo
  * prazo da série com velas lida depois do fechamento. Ao contrário da recusa do plano, ela não
