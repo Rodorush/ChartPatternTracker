@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -158,5 +159,197 @@ class ExclusiveJobTest {
 
         assertFalse(exclusive.running.value)
         assertFalse(exclusive.isActive)
+    }
+
+    @Test
+    fun `replace cancela o trabalho em curso e roda o novo`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        val events = mutableListOf<String>()
+        exclusive.start {
+            try {
+                CompletableDeferred<Unit>().await()
+                events += "velho chegou ao fim"
+            } finally {
+                events += "velho terminou"
+            }
+        }
+        runCurrent()
+
+        assertTrue(exclusive.replace("novo") { events += "novo rodou" })
+        runCurrent()
+        assertEquals(listOf("velho terminou", "novo rodou"), events)
+        assertFalse(exclusive.running.value)
+    }
+
+    @Test
+    fun `replace nao desliga o running na troca`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        val values = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            exclusive.running.collect { values += it }
+        }
+        val releaseOld = CompletableDeferred<Unit>()
+        val releaseNew = CompletableDeferred<Unit>()
+        exclusive.start { uncancellable(releaseOld) }
+        runCurrent()
+
+        exclusive.replace("novo") { releaseNew.await() }
+        releaseOld.complete(Unit)
+        runCurrent()
+        assertTrue(exclusive.running.value)
+
+        releaseNew.complete(Unit)
+        runCurrent()
+        // Sem um false entre os dois true: o spinner não pisca na troca.
+        assertEquals(listOf(false, true, false), values)
+    }
+
+    @Test
+    fun `replace nao desliga o running quando o cancelado termina dentro do cancel`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Com o despachante imediato, como o Dispatchers.Main.immediate, o trabalho suspenso
+            // num ponto que atende ao cancelamento termina dentro do próprio cancel.
+            val exclusive = ExclusiveJob(backgroundScope)
+            val values = mutableListOf<Boolean>()
+            backgroundScope.launch { exclusive.running.collect { values += it } }
+            val releaseNew = CompletableDeferred<Unit>()
+            exclusive.start { CompletableDeferred<Unit>().await() }
+
+            exclusive.replace("novo") { releaseNew.await() }
+            assertEquals(listOf(false, true), values)
+
+            releaseNew.complete(Unit)
+            assertEquals(listOf(false, true, false), values)
+        }
+
+    @Test
+    fun `replace so comeca o novo depois que o cancelado termina`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        var data = "inicial"
+        val releaseOld = CompletableDeferred<Unit>()
+        exclusive.start {
+            uncancellable(releaseOld)
+            // Gravação do cancelado depois de um trecho que não atende ao cancelamento.
+            data = "velho"
+        }
+        runCurrent()
+
+        exclusive.replace("novo") { data = "novo" }
+        runCurrent()
+        assertEquals("inicial", data)
+
+        releaseOld.complete(Unit)
+        runCurrent()
+        assertEquals("novo", data)
+    }
+
+    @Test
+    fun `replace sem trabalho em curso funciona como start`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        val release = CompletableDeferred<Unit>()
+        assertTrue(exclusive.replace("novo") { release.await() })
+        runCurrent()
+        assertTrue(exclusive.running.value)
+        assertTrue(exclusive.isActive)
+
+        release.complete(Unit)
+        runCurrent()
+        assertFalse(exclusive.running.value)
+        assertFalse(exclusive.isActive)
+    }
+
+    @Test
+    fun `replace com bloco que termina sem suspender desliga o running`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val exclusive = ExclusiveJob(backgroundScope)
+            exclusive.start { CompletableDeferred<Unit>().await() }
+
+            exclusive.replace("novo") { }
+
+            assertFalse(exclusive.running.value)
+            assertFalse(exclusive.isActive)
+        }
+
+    @Test
+    fun `replace com a mesma chave em curso nao recomeca`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        val release = CompletableDeferred<Unit>()
+        var firstFinished = false
+        var secondRan = false
+        exclusive.replace(listOf("PETR4", "1d")) {
+            release.await()
+            firstFinished = true
+        }
+        runCurrent()
+
+        assertFalse(exclusive.replace(listOf("PETR4", "1d")) { secondRan = true })
+        runCurrent()
+        assertTrue(exclusive.isActive)
+        assertTrue(exclusive.running.value)
+
+        release.complete(Unit)
+        runCurrent()
+        assertTrue(firstFinished)
+        assertFalse(secondRan)
+        assertFalse(exclusive.running.value)
+    }
+
+    @Test
+    fun `replace com outra chave cancela o em curso`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        var firstFinished = false
+        var secondRan = false
+        exclusive.replace("PETR4") {
+            CompletableDeferred<Unit>().await()
+            firstFinished = true
+        }
+        runCurrent()
+
+        assertTrue(exclusive.replace("VALE3") { secondRan = true })
+        runCurrent()
+        assertFalse(firstFinished)
+        assertTrue(secondRan)
+    }
+
+    @Test
+    fun `replace com a mesma chave depois do fim recomeca`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        var runs = 0
+        exclusive.replace("PETR4") { runs++ }
+        runCurrent()
+
+        assertTrue(exclusive.replace("PETR4") { runs++ })
+        runCurrent()
+        assertEquals(2, runs)
+    }
+
+    @Test
+    fun `replace com a mesma chave depois do cancel recomeca`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        var secondRan = false
+        exclusive.replace("PETR4") { CompletableDeferred<Unit>().await() }
+        runCurrent()
+        exclusive.cancel()
+
+        assertTrue(exclusive.replace("PETR4") { secondRan = true })
+        runCurrent()
+        assertTrue(secondRan)
+    }
+
+    @Test
+    fun `replace troca o trabalho comecado pelo start`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        var firstFinished = false
+        var secondRan = false
+        exclusive.start {
+            CompletableDeferred<Unit>().await()
+            firstFinished = true
+        }
+        runCurrent()
+
+        assertTrue(exclusive.replace("PETR4") { secondRan = true })
+        runCurrent()
+        assertFalse(firstFinished)
+        assertTrue(secondRan)
     }
 }

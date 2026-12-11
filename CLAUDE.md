@@ -63,7 +63,7 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 - **Nunca instanciar `Retrofit.Builder()` ou `FirebaseFirestore.getInstance()` dentro de Composables.** I/O fica no ViewModel/Repository. `REFACT-02` e `REFACT-04` ainda em aberto, mas a regra **já vale para código novo**.
 - **Nunca usar `as` sem `?`** em payload de rede ou Firestore. Use `as?` + `filterIsInstance` ou desserialize com cuidado.
 - **Nunca usar `!!`** quando `?.let { }`, `as?` ou `requireNotNull(...)` resolvem. `!!` em UI Compose é especialmente arriscado por causa de recomposição.
-- **Não chamar `chartViewModel.fetchData` em loop** (race condition com `_patternsData` global). Para screening em lote use `chartViewModel.runScreening(...)` que é `suspend` e retorna direto.
+- **Não chamar `chartViewModel.fetchData` em loop**: cada chamada cancela a busca anterior ainda em curso e só a última publica o resultado, então o loop perde os pares do meio. Para screening em lote use `chartViewModel.runScreening(...)` que é `suspend` e retorna direto.
 - **Não engolir `CancellationException`** com `try { ... } catch (_: Exception) {}` em coroutines — quebra cancelamento estrutural. Se realmente precisa engolir, capture `CancellationException` separadamente e re-lance.
 - **Não enfraquecer teste para fazê-lo passar**: assert removido ou afrouxado, teste apagado ou com `@Ignore`, valor esperado mudado sem justificativa no próprio diff. Se o comportamento mudou de propósito, o motivo vai no commit ou no cartão.
 - **Não criar arquivo de documentação** (READMEs paralelos, NOTES.md etc.) sem o usuário pedir explicitamente.

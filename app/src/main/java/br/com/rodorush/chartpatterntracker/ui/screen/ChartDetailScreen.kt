@@ -205,17 +205,6 @@ fun ChartDetailScreen(
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                    }
-
-                    if (error != null) {
-                        Text(
-                            text = "Error: $error",
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
-
                     AndroidView(
                         modifier = Modifier.matchParentSize(),
                         factory = { ctx ->
@@ -271,6 +260,18 @@ fun ChartDetailScreen(
                         },
                         update = { /* Evitar recarga */ }
                     )
+
+                    // Depois do WebView: o que vem antes no Box fica atrás da página do gráfico.
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    }
+
+                    if (error != null) {
+                        Text(
+                            text = "Error: $error",
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
                 }
             }
         }
