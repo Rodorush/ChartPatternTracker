@@ -36,7 +36,7 @@ Itens marcados com **Reservado ao mantenedor** não aceitam contribuição exter
 
 | ID | Item | Origem | Prioridade |
 |----|------|--------|------------|
-| BUG-01 | `[ ]` **Velas com valor 0 em alguns ativos.** Investigar se já vêm zeradas no JSON da Brapi ou se é erro de processamento. Definir estratégia de recuperação (re-fetch, descartar, marcar como inválido). | `Bugs e roteiro.txt` | Alta |
+| BUG-01 | `[x]` **Velas com valor 0 em alguns ativos.** A Brapi não manda 0: manda `open: null` em todos os itens do `1d` e do `1wk` de alguns ETFs de renda fixa, e o Gson da Brapi direta transformava o `null` em `0.0`. O item sem data ou sem um dos quatro preços é descartado na função e na Brapi direta, e o par fica sem velas. | `Bugs e roteiro.txt` | Alta |
 | BUG-02 | `[ ]` **Multiplicação por milissegundos nos timestamps.** Verificar a real necessidade dessa transformação no pipeline atual. | `Bugs e roteiro.txt` | Média |
 | BUG-03 | `[ ]` **Regra do `lastUpdate` em `CandlestickEntity`.** Atualizar o registro **somente se** `lastUpdate == time`; se for maior, manter. Hoje a regra não está formalizada. | `Bugs e roteiro.txt` | Média |
 | BUG-04 | `[ ]` **Previews do Compose quebram na IDE** quando há fontes de dados externas envolvidas. Refatorar para usar implementações mockadas via `LocalAuthProvider` / `LocalPatternProvider` em previews. | `Bugs e roteiro.txt` | Média |
@@ -154,7 +154,7 @@ Itens marcados com **Reservado ao mantenedor** não aceitam contribuição exter
 
 Itens de investigação levantados em `Bugs e roteiro.txt` que não são bugs claros, mas exigem decisão técnica:
 
-- `[ ]` **Origem das velas zeradas:** Brapi devolve `0` legitimamente? Em quais ativos? Em quais timeframes? Contatar o suporte da Brapi.
+- `[x]` **Origem das velas zeradas:** a Brapi manda `open: null`, não `0`, em alguns ETFs de renda fixa (10BK11, 3PRE11 e 5PRE11), no `1d` e no `1wk`; o `1h` vem completo. Ver BUG-01.
 - `[ ]` **Estratégia de atualização incremental:** quando uma vela existente diverge da remota, atualizar ou manter? Definir política.
 - `[ ]` **Limpeza periódica do banco local:** hoje não há job que descarte velas antigas. Definir TTL (ex.: 30 dias) e implementar `clearOldData()`.
 - `[ ]` **Cache de logos da Brapi:** revisar política do Coil para reduzir tráfego.
