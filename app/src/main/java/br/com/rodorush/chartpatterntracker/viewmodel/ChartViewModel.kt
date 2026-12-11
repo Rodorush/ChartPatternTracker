@@ -53,6 +53,21 @@ enum class ChartError {
     FETCH_FAILED
 }
 
+/**
+ * Erro que o gráfico mostra para o resultado do [loadSeries] de um par.
+ *
+ * @return `null` quando a busca trouxe velas, inclusive as do Room vencido.
+ */
+internal fun chartErrorOf(outcome: Result<SeriesLoad>): ChartError? {
+    val failure = outcome.exceptionOrNull()
+    return when {
+        failure is IntervalNotInPlanException -> ChartError.NOT_IN_PLAN
+        failure != null -> ChartError.FETCH_FAILED
+        outcome.getOrNull()?.candles.isNullOrEmpty() -> ChartError.NO_CANDLES
+        else -> null
+    }
+}
+
 class ChartViewModel(
     private val preferences: SharedPreferences,
     private val repository: CandlestickRepository
@@ -222,8 +237,8 @@ class ChartViewModel(
             _error.value = null
             Log.d(TAG, "Iniciando fetchData para ticker=$ticker, range=$range, interval=$interval")
             try {
-                val load = try {
-                    loadSeries(
+                val outcome = try {
+                    val load = loadSeries(
                         ticker = ticker,
                         timeframe = interval,
                         fromRepository = { repository.fetchCandlesticks(ticker, interval, range) },
@@ -237,12 +252,12 @@ class ChartViewModel(
                         },
                         fromStaleCache = { repository.cachedCandlesticks(ticker, interval) }
                     )
+                    Result.success(load)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: IntervalNotInPlanException) {
                     // Recusa esperada, já registrada no repositório.
-                    _error.value = ChartError.NOT_IN_PLAN
-                    null
+                    Result.failure(e)
                 } catch (e: Exception) {
                     Log.e(
                         TAG,
@@ -252,13 +267,13 @@ class ChartViewModel(
                         "interval" to interval,
                         "range" to range
                     )
-                    _error.value = ChartError.FETCH_FAILED
-                    null
+                    Result.failure(e)
                 }
 
+                _error.value = chartErrorOf(outcome)
+                val load = outcome.getOrNull()
                 if (load != null && load.candles.isEmpty()) {
                     Log.w(TAG, "Nenhum dado retornado para $ticker-$interval")
-                    _error.value = ChartError.NO_CANDLES
                 }
                 _isStale.value = load?.stale == true
 

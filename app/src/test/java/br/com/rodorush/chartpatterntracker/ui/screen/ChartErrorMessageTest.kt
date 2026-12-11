@@ -6,8 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * O erro da busca do gráfico chega à tela como [ChartError] e sai como texto do strings.xml, nos
- * três locales, sem a mensagem da exceção.
+ * Cada [ChartError] sai num texto próprio do strings.xml, e não na mensagem da exceção. As
+ * traduções ficam nos arquivos de cada locale.
  */
 class ChartErrorMessageTest {
 
