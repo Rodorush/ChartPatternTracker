@@ -87,8 +87,8 @@ fun SelectChartPatternScreen(
         }
     }
 
-    // Marcações pelo id do padrão. Sobrevivem à recriação da Activity, mas não à saída do passo:
-    // nos pontos de saída, o ViewModel as guarda, pela regra de selectionToSave.
+    // Marcações pelo id do padrão, no estado salvo da tela, que sobrevive à recriação da Activity.
+    // O ViewModel as recebe nos pontos de saída, pela regra de selectionToSave.
     var checkedIds by rememberStepChecks(selectedPatterns.map { it.id })
 
     fun saveSelectionIfChanged() {
