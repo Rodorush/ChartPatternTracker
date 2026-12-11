@@ -15,6 +15,7 @@ import br.com.rodorush.chartpatterntracker.model.CandlestickRepository
 import br.com.rodorush.chartpatterntracker.model.IntervalNotInPlanException
 import br.com.rodorush.chartpatterntracker.model.PatternDisplayMode
 import br.com.rodorush.chartpatterntracker.model.PatternOccurrence
+import br.com.rodorush.chartpatterntracker.model.closedCandles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +67,28 @@ internal fun chartErrorOf(outcome: Result<SeriesLoad>): ChartError? {
         outcome.getOrNull()?.candles.isNullOrEmpty() -> ChartError.NO_CANDLES
         else -> null
     }
+}
+
+/**
+ * As ocorrências que terminam na última vela fechada, para o modo
+ * [PatternDisplayMode.ONLY_RECENT]: cada uma tem de ser exatamente o fim de [closed].
+ *
+ * @param closed a série sobre a qual [detected] foi detectado ([closedCandles]), não a que o
+ * gráfico mostra: com ela, a vela em formação seria sempre a última, e nenhuma ocorrência
+ * terminaria nela.
+ * @return só os padrões com alguma ocorrência que sobra.
+ */
+internal fun recentOccurrences(
+    detected: Map<String, List<PatternOccurrence>>,
+    closed: List<Candlestick>
+): Map<String, List<PatternOccurrence>> {
+    if (closed.isEmpty()) return emptyMap()
+    return detected.mapValues { (_, occurrences) ->
+        occurrences.filter { occ ->
+            val k = occ.candles.size
+            closed.size >= k && occ.candles == closed.takeLast(k)
+        }
+    }.filterValues { it.isNotEmpty() }
 }
 
 class ChartViewModel(
@@ -134,7 +157,7 @@ class ChartViewModel(
                 if (newMode != _patternDisplayMode.value) {
                     Log.d(TAG, "pattern_display_mode alterado via SharedPreferences para $newMode")
                     _patternDisplayMode.value = newMode
-                    _patternsData.value = applyDisplayMode(lastDetectedPatterns, _candlestickData.value)
+                    _patternsData.value = applyDisplayMode(lastDetectedPatterns, lastDetectedCandles)
                 }
             }
         }
@@ -154,30 +177,41 @@ class ChartViewModel(
         if (_patternDisplayMode.value == mode) return
         _patternDisplayMode.value = mode
         preferences.edit { putString(PREF_PATTERN_DISPLAY_MODE, mode.name) }
-        _patternsData.value = applyDisplayMode(lastDetectedPatterns, _candlestickData.value)
+        _patternsData.value = applyDisplayMode(lastDetectedPatterns, lastDetectedCandles)
     }
 
+    /** @param closed a série sobre a qual [detected] foi detectado, como em [recentOccurrences]. */
     private fun applyDisplayMode(
         detected: Map<String, List<PatternOccurrence>>,
-        candles: List<Candlestick>
+        closed: List<Candlestick>
     ): Map<String, List<PatternOccurrence>> {
         return when (patternDisplayMode.value) {
             PatternDisplayMode.ALL -> detected
-            PatternDisplayMode.ONLY_RECENT -> {
-                if (candles.isEmpty()) return emptyMap()
-                detected.mapValues { entry ->
-                    entry.value.filter { occ ->
-                        val k = occ.candles.size
-                        if (candles.size < k) return@filter false
-                        val tail = candles.takeLast(k)
-                        occ.candles == tail
-                    }
-                }.filterValues { it.isNotEmpty() }
-            }
+            PatternDisplayMode.ONLY_RECENT -> recentOccurrences(detected, closed)
         }
     }
 
+    // Os dois andam juntos: a troca de modo refiltra o último achado sobre a série em que ele
+    // foi detectado.
     private var lastDetectedPatterns: Map<String, List<PatternOccurrence>> = emptyMap()
+    private var lastDetectedCandles: List<Candlestick> = emptyList()
+
+    /**
+     * Detecta os padrões só nas velas fechadas da [series] ([closedCandles]). A vela em formação
+     * fica de fora, para o achado não sumir na releitura, quando a vela fechada a substitui.
+     *
+     * @return as ocorrências por ID de padrão e a série fechada sobre a qual foram detectadas.
+     */
+    private suspend fun detectOnClosed(
+        patternIds: List<String>,
+        series: List<Candlestick>,
+        ticker: String,
+        timeframe: String
+    ): Pair<Map<String, List<PatternOccurrence>>, List<Candlestick>> {
+        val closed = closedCandles(series, timeframe, System.currentTimeMillis())
+        Log.d(TAG, "Detecção em $ticker-$timeframe sobre ${closed.size} de ${series.size} velas")
+        return repository.detectPatterns(patternIds, closed) to closed
+    }
 
     fun setDataSource(sourceName: String) {
         val newSource = sources[sourceName] ?: return
@@ -206,7 +240,8 @@ class ChartViewModel(
     /**
      * Busca a série do par e, com [detectPatterns], os padrões dela, e publica o resultado em
      * [candlestickData], [patternsData], [isStale] e [error], que diz o [ChartError] da busca sem
-     * série. O erro da busca anterior sai quando a nova começa.
+     * série. O erro da busca anterior sai quando a nova começa. [candlestickData] traz a série
+     * inteira, e os padrões são só os das velas fechadas ([closedCandles]).
      *
      * A última chamada vence: ela cancela a busca anterior ainda em curso e só começa depois que
      * ela termina, para a anterior não gravar por cima, e [isLoading] segue ligado até ela
@@ -280,19 +315,20 @@ class ChartViewModel(
                 val candlesticks = load?.candles.orEmpty()
                 if (candlesticks.isEmpty()) {
                     _candlestickData.value = emptyList()
-                    _patternsData.value = emptyMap()
+                    clearDetected()
                 } else {
                     _candlestickData.value = candlesticks
                     if (detectPatterns) {
-                        val detected = repository.detectPatterns(patternIds, candlesticks)
+                        val (detected, closed) = detectOnClosed(patternIds, candlesticks, ticker, interval)
                         lastDetectedPatterns = detected
-                        _patternsData.value = applyDisplayMode(detected, candlesticks)
+                        lastDetectedCandles = closed
+                        _patternsData.value = applyDisplayMode(detected, closed)
                         Log.d(
                             TAG,
                             "Padrões detectados: " + detected.map { it.key to it.value.size }
                         )
                     } else {
-                        _patternsData.value = emptyMap()
+                        clearDetected()
                     }
                 }
             } catch (e: CancellationException) {
@@ -307,7 +343,7 @@ class ChartViewModel(
                     "range" to range
                 )
                 _candlestickData.value = emptyList()
-                _patternsData.value = emptyMap()
+                clearDetected()
                 _error.value = ChartError.FETCH_FAILED
             }
             Log.d(TAG, "fetchData concluído")
@@ -317,6 +353,12 @@ class ChartViewModel(
         }
     }
 
+    private fun clearDetected() {
+        lastDetectedPatterns = emptyMap()
+        lastDetectedCandles = emptyList()
+        _patternsData.value = emptyMap()
+    }
+
     /**
      * Executa detecção isolada para um único (ticker, interval) sem mutar o estado público
      * (`_candlestickData`, `_patternsData`, `isLoading`, `_error`). Usado pelo screening em
@@ -324,7 +366,8 @@ class ChartViewModel(
      * cruzada entre iterações ou com a tela de gráfico ativa.
      *
      * A série vem de [loadSeries]: quando nem o repositório nem a fonte direta respondem, vale
-     * a série vencida do Room, e o resultado sai marcado como desatualizado.
+     * a série vencida do Room, e o resultado sai marcado como desatualizado. A detecção vê só as
+     * velas fechadas dela ([closedCandles]).
      *
      * @return ocorrências por ID de padrão; sem nenhuma e com [ScreeningScan.emptySeries] quando
      * a série veio sem velas.
@@ -356,13 +399,15 @@ class ChartViewModel(
             Log.w(TAG, "runScreening($ticker,$interval): série sem velas")
             return ScreeningScan(emptyMap(), stale = false, emptySeries = true)
         }
-        return ScreeningScan(repository.detectPatterns(patternIds, load.candles), load.stale)
+        val (detected, _) = detectOnClosed(patternIds, load.candles, ticker, interval)
+        return ScreeningScan(detected, load.stale)
     }
 
     /**
      * Varre o par só com a série que o Room guarda, sem conferir a validade, sem mutar o estado
      * público. É o recurso da varredura quando [runScreening] estoura o tempo limite: a rede
-     * lenta não chega a falhar, e [loadSeries] não alcança o Room vencido.
+     * lenta não chega a falhar, e [loadSeries] não alcança o Room vencido. A detecção vê só as
+     * velas fechadas dela ([closedCandles]).
      *
      * @return o resultado marcado como desatualizado, ou `null` quando o Room não tem a série.
      */
@@ -374,7 +419,8 @@ class ChartViewModel(
         val candlesticks = repository.cachedCandlesticks(ticker, interval)
         if (candlesticks.isEmpty()) return null
         Log.w(TAG, "runStaleScreening($ticker,$interval): tempo esgotado; série vencida do Room")
-        return ScreeningScan(repository.detectPatterns(patternIds, candlesticks), stale = true)
+        val (detected, _) = detectOnClosed(patternIds, candlesticks, ticker, interval)
+        return ScreeningScan(detected, stale = true)
     }
 
     fun getCandlestickDataAsJson(): String {

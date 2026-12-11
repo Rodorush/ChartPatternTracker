@@ -56,8 +56,11 @@ internal object B3Calendar {
         val today = local.toLocalDate()
         val settledToday = isTradingDay(today) && !local.toLocalTime().isBefore(SETTLED_AT)
         val session = if (settledToday) today else previousTradingDay(today)
-        return session.atTime(SETTLED_AT).atZone(ZONE).toInstant()
+        return settlementOf(session)
     }
+
+    /** Instante em que as velas do pregão de [date] ficam fechadas na Brapi: o dia às 19:00. */
+    fun settlementOf(date: LocalDate): Instant = date.atTime(SETTLED_AT).atZone(ZONE).toInstant()
 
     /**
      * Abertura do pregão em andamento em [now], ou `null` fora dele. Aqui o pregão vai da
