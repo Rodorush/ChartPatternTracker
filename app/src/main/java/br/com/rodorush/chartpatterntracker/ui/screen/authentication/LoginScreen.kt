@@ -129,7 +129,7 @@ fun LoginScreen(
                 if (!fieldErrors.isValid) {
                     showErrors = true
                 } else {
-                    authProvider.signInWithEmailAndPassword(email, password) { success, error ->
+                    authProvider.signInWithEmailAndPassword(email.trim(), password) { success, error ->
                         if (success) {
                             if (authProvider.isEmailVerified()) {
                                 onSignedIn()
@@ -204,7 +204,9 @@ internal data class LoginFieldErrors(
 
 /**
  * Confere os campos do login antes de chamar o Firebase, para o toque em ENTRAR com campo vazio
- * ou e-mail mal formado dizer o que falta em vez de não fazer nada.
+ * ou e-mail mal formado dizer o que falta em vez de não fazer nada. O e-mail é conferido sem os
+ * espaços das pontas, que o teclado deixa depois de uma sugestão; quem chama o Firebase também
+ * deve mandá-lo assim.
  *
  * @param isEmailFormat diz se o texto tem formato de e-mail; o teste de unidade passa o seu,
  * porque o [Patterns.EMAIL_ADDRESS] não roda fora do Android.
@@ -216,7 +218,7 @@ internal fun loginFieldErrors(
 ): LoginFieldErrors = LoginFieldErrors(
     email = when {
         email.isBlank() -> R.string.login_email_required
-        !isEmailFormat(email) -> R.string.login_email_invalid
+        !isEmailFormat(email.trim()) -> R.string.login_email_invalid
         else -> null
     },
     password = if (password.isBlank()) R.string.login_password_required else null

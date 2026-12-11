@@ -13,7 +13,8 @@ import org.junit.Test
  */
 class LoginFieldErrorsTest {
 
-    private val temArroba: (String) -> Boolean = { "@" in it }
+    /** Formato de e-mail de mentira: tem arroba e nenhum espaço, como o `Patterns` exige. */
+    private val temArroba: (String) -> Boolean = { "@" in it && " " !in it }
 
     @Test
     fun `os dois campos vazios pedem e-mail e senha`() {
@@ -39,6 +40,14 @@ class LoginFieldErrorsTest {
         assertEquals(R.string.login_email_invalid, erros.email)
         assertNull(erros.password)
         assertFalse(erros.isValid)
+    }
+
+    @Test
+    fun `espaco que o teclado deixa no fim do e-mail nao o torna invalido`() {
+        val erros = loginFieldErrors("fulano@exemplo.com ", "segredo", temArroba)
+
+        assertNull(erros.email)
+        assertTrue(erros.isValid)
     }
 
     @Test
