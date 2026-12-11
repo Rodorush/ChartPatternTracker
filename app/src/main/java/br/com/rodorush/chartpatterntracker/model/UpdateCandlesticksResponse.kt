@@ -13,10 +13,10 @@ internal data class UpdateCandlesticksResponse(
 /**
  * Lê o `data` da resposta da `updateCandlesticks`.
  *
- * Só a lista vazia vira série vazia: é a resposta para o ativo sem negócios no período, que o
- * [EmptyPairs] guarda até o próximo fechamento. A resposta que não é lista, ou que tem itens mas
- * nenhuma vela válida, é falha, para não ser guardada como par sem negócios e para a busca seguir
- * para a Brapi direta.
+ * Só a lista vazia vira série vazia: é a resposta para o ativo sem negócios no período e para o
+ * par cujos itens a Brapi manda sem preço, que a função descarta. O [EmptyPairs] a guarda até o
+ * próximo fechamento. A resposta que não é lista, ou que tem itens mas nenhuma vela válida, é
+ * falha, para não ser guardada como par sem velas e para a busca seguir para a Brapi direta.
  *
  * @param calledAt instante da chamada, em ms epoch. Vira o carimbo da leitura quando a
  * resposta não traz `fetchedAt`, como na lista vazia.

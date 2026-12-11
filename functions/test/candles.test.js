@@ -2,6 +2,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {
   toCandlesticks,
+  isCandle,
   findWindowStart,
   findStaleDocs,
 } = require("../candles");
@@ -110,4 +111,51 @@ test("vela sem data válida não alarga a janela", () => {
 test("sem vela com data válida não há janela", () => {
   assert.equal(findWindowStart([]), null);
   assert.equal(findWindowStart([{time: 0}, {time: NaN}]), null);
+});
+
+// Itens diários de 10BK11 na Brapi em 11/12/2026: o ETF negocia, mas a Brapi
+// manda todos os itens do 1d e do 1wk com `open: null`.
+const NO_OPEN = {
+  date: 1796871600, open: null, high: 54.16, low: 53.94, close: 54.02,
+  volume: 342, adjustedClose: 54.02,
+};
+
+test("item sem abertura não é vela", () => {
+  const [candle] = toCandlesticks([NO_OPEN], FETCHED_AT);
+  assert.equal(isCandle(candle), false);
+});
+
+test("item com os quatro preços é vela", () => {
+  assert.deepEqual(
+      toCandlesticks(HISTORY, FETCHED_AT).map(isCandle), [true, true]);
+});
+
+test("item sem volume ainda é vela", () => {
+  const [candle] = toCandlesticks(
+      [{...HISTORY[0], volume: undefined}], FETCHED_AT);
+  assert.equal(isCandle(candle), true);
+});
+
+test("preço fora de número ou data inválida não é vela", () => {
+  const items = toCandlesticks([
+    {...HISTORY[0], high: "45.44"},
+    {...HISTORY[0], low: NaN},
+    {...HISTORY[0], close: undefined},
+    {...HISTORY[0], date: 0},
+    {...HISTORY[0], date: undefined},
+  ], FETCHED_AT);
+  assert.deepEqual(items.map(isCandle), [false, false, false, false, false]);
+});
+
+test("item sem preço conta para a janela e apaga o documento antigo", () => {
+  // Documento gravado com `open: null` antes do descarte: a nova resposta
+  // repete o item sem preço, a janela o alcança e a vela não volta.
+  const items = toCandlesticks([NO_OPEN], FETCHED_AT);
+  const candlesticks = items.filter(isCandle);
+  const time = NO_OPEN.date * 1000;
+  const existing = [{ref: "sem-open", time, fetchedAt: FETCHED_AT - 1000}];
+
+  assert.deepEqual(candlesticks, []);
+  assert.equal(findWindowStart(items), time);
+  assert.deepEqual(findStaleDocs(existing, candlesticks, FETCHED_AT), existing);
 });
