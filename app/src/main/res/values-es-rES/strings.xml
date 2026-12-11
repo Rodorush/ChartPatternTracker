@@ -115,6 +115,9 @@
     <string name="chart_error_no_candles">Sin velas en el período.</string>
     <string name="chart_error_not_in_plan">Tiempo gráfico no disponible para este activo.</string>
     <string name="chart_error_fetch_failed">No se pudieron obtener los datos del gráfico.</string>
+    <string name="pattern_display_title">Visualización de patrones</string>
+    <string name="pattern_display_all">Todas las ocurrencias</string>
+    <string name="pattern_display_only_recent">Solo en las velas más recientes</string>
     <string name="verify_email_title">Confirma tu correo</string>
     <string name="email_sent_check_inbox">Enviamos un enlace de confirmación a %1$s. Revisa tu bandeja de entrada (y la carpeta de spam) y haz clic en el enlace para finalizar el registro.</string>
     <string name="resend_email">Reenviar correo</string>
