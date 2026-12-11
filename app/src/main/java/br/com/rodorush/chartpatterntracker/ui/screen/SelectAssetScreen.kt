@@ -36,9 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,20 +85,15 @@ fun SelectAssetsScreen(
         }
     }
 
-    val checkStates = remember(assets, selectedAssets) {
-        mutableStateListOf<Boolean>().apply {
-            addAll(assets.map { asset ->
-                selectedAssets.any { it.ticker == asset.ticker }
-            })
-        }
-    }
+    // Marcações pelo ticker, no estado salvo da tela, que sobrevive à recriação da Activity. O
+    // ViewModel as recebe nos pontos de saída, pela regra de selectionToSave.
+    var checkedTickers by rememberStepChecks(selectedAssets.map { it.ticker })
 
-    // Ao sair do passo, os checkStates se perdem; o ViewModel os guarda, pela regra de selectionToSave.
     fun saveSelectionIfChanged() {
-        selectionToSave(assets, checkStates, viewModel.selectedAssets.value) { it.ticker }
+        selectionToSave(assets, checkedTickers, viewModel.selectedAssets.value) { it.ticker }
             ?.let(viewModel::updateSelectedAssets)
     }
-    var searchText by remember { mutableStateOf("") }
+    var searchText by rememberSaveable { mutableStateOf("") }
     val filteredIndices = remember(searchText, assets) {
         assets.mapIndexedNotNull { index, asset ->
             if (asset.ticker.contains(searchText, ignoreCase = true) ||
@@ -161,7 +156,7 @@ fun SelectAssetsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val selected = assets.filterIndexed { index, _ -> checkStates[index] }
+                    val selected = assets.filter { it.ticker in checkedTickers }
                     IconButton(onClick = {
                         Log.d(
                             TAG,
@@ -255,12 +250,12 @@ fun SelectAssetsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
-                            checked = checkStates[index],
+                            checked = asset.ticker in checkedTickers,
                             onCheckedChange = { isChecked ->
-                                checkStates[index] = isChecked
-                                if (checkStates.all { it }) {
+                                checkedTickers = if (isChecked) checkedTickers + asset.ticker else checkedTickers - asset.ticker
+                                if (assets.all { it.ticker in checkedTickers }) {
                                     viewModel.setAllAssetsChecked(true)
-                                } else if (checkStates.none { it }) {
+                                } else if (assets.none { it.ticker in checkedTickers }) {
                                     viewModel.setAllAssetsChecked(false)
                                 }
                                 Log.d(
@@ -311,16 +306,15 @@ fun SelectAssetsScreen(
                     checked = allChecked,
                     onCheckedChange = { toggled ->
                         viewModel.setAllAssetsChecked(toggled)
-                        for (i in checkStates.indices) {
-                            checkStates[i] = toggled
-                        }
+                        val tickers = assets.map { it.ticker }
+                        checkedTickers = if (toggled) checkedTickers + tickers else checkedTickers - tickers.toSet()
                         Log.d(
                             TAG,
                             "Switch allChecked alterado: $toggled"
                         )
                     }
                 )
-                val selectedCount = checkStates.count { it }
+                val selectedCount = assets.count { it.ticker in checkedTickers }
                 Text(
                     stringResource(R.string.total_count, selectedCount, assets.size)
                 )

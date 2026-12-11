@@ -99,7 +99,6 @@ internal fun List<PatternItem>.coversDetectors(detectorIds: Collection<String>):
  * O `get()` sem `Source` do Firestore pode esperar o servidor por minutos sem rede, mesmo com a
  * cópia no aparelho. Os padrões só mudam junto com o app, que precisa do detector de cada um, então
  * a cópia completa basta para abrir a tela, e a edição de um texto aparece na entrada seguinte.
- * Uma segunda entrega recriaria a lista na tela e apagaria as marcações ainda não gravadas.
  *
  * @param readCache lê a cópia local e passa `null` quando ela não tem o dado ou a leitura falha.
  * @param readServer lê no servidor e passa `null` quando a leitura falha.

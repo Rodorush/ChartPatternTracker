@@ -37,9 +37,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,20 +87,15 @@ fun SelectChartPatternScreen(
         }
     }
 
-    val checkStates = remember(patterns, selectedPatterns) {
-        mutableStateListOf<Boolean>().apply {
-            addAll(patterns.map { pattern ->
-                selectedPatterns.any { it.id == pattern.id }
-            })
-        }
-    }
+    // Marcações pelo id do padrão, no estado salvo da tela, que sobrevive à recriação da Activity.
+    // O ViewModel as recebe nos pontos de saída, pela regra de selectionToSave.
+    var checkedIds by rememberStepChecks(selectedPatterns.map { it.id })
 
-    // Ao sair do passo, os checkStates se perdem; o ViewModel os guarda, pela regra de selectionToSave.
     fun saveSelectionIfChanged() {
-        selectionToSave(patterns, checkStates, viewModel.selectedPatterns.value) { it.id }
+        selectionToSave(patterns, checkedIds, viewModel.selectedPatterns.value) { it.id }
             ?.let(viewModel::updateSelectedPatterns)
     }
-    var searchText by remember { mutableStateOf("") }
+    var searchText by rememberSaveable { mutableStateOf("") }
     val filteredIndices = remember(searchText, patterns) {
         patterns.mapIndexedNotNull { index, pattern ->
             if (pattern.getLocalized("name").contains(searchText, ignoreCase = true)) index else null
@@ -162,7 +157,7 @@ fun SelectChartPatternScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val selected = patterns.filterIndexed { index, _ -> checkStates[index] }
+                    val selected = patterns.filter { it.id in checkedIds }
                     IconButton(onClick = {
                         Log.d(
                             TAG,
@@ -245,12 +240,12 @@ fun SelectChartPatternScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
-                            checked = checkStates[index],
+                            checked = pattern.id in checkedIds,
                             onCheckedChange = { isChecked ->
-                                checkStates[index] = isChecked
-                                if (checkStates.all { it }) {
+                                checkedIds = if (isChecked) checkedIds + pattern.id else checkedIds - pattern.id
+                                if (patterns.all { it.id in checkedIds }) {
                                     viewModel.setAllPatternsChecked(true)
-                                } else if (checkStates.none { it }) {
+                                } else if (patterns.none { it.id in checkedIds }) {
                                     viewModel.setAllPatternsChecked(false)
                                 }
                                 Log.d(TAG, "Checkbox alterado: ${pattern.id} - ${pattern.getLocalized("name")} = $isChecked")
@@ -294,16 +289,15 @@ fun SelectChartPatternScreen(
                     checked = allChecked,
                     onCheckedChange = { toggled ->
                         viewModel.setAllPatternsChecked(toggled)
-                        for (i in checkStates.indices) {
-                            checkStates[i] = toggled
-                        }
+                        val ids = patterns.map { it.id }
+                        checkedIds = if (toggled) checkedIds + ids else checkedIds - ids.toSet()
                         Log.d(
                             TAG,
                             "Switch allChecked alterado: $toggled"
                         )
                     }
                 )
-                val selectedCount = checkStates.count { it }
+                val selectedCount = patterns.count { it.id in checkedIds }
                 Text(
                     stringResource(R.string.total_count, selectedCount, patterns.size)
                 )
