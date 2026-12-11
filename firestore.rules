@@ -13,9 +13,5 @@ service cloud.firestore {
     match /candlestick_patterns/{pattern} {
       allow read: if request.auth != null;
     }
-
-    match /assets/{ticker} {
-      allow read: if request.auth != null;
-    }
   }
 }
