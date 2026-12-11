@@ -111,7 +111,7 @@ A varredura em três passos e o que ela devolve:
 - Wizard de **três passos**: padrões → ativos → timeframes.
 - As marcações e a busca de um passo aberto sobrevivem à troca de tema, de idioma ou do tamanho da fonte, que recria a tela.
 - Detecção paralela em corrotinas (`Dispatchers.Default`).
-- A detecção só considera velas fechadas. Ficam de fora a vela do período em andamento (o dia durante o pregão, até as 19:00; a semana e o mês até o fechamento do último pregão deles; a hora corrente no intradiário) e a vela transitória do fim do intradiário ([Estratégia de cache em camadas](#estratégia-de-cache-em-camadas)). O padrão só aparece depois que a vela fecha e não some na releitura (`model/ClosedCandles.kt`).
+- A detecção só considera velas fechadas (`model/ClosedCandles.kt`). Fica de fora a vela do período em andamento: a do dia até as 19:00, e a da semana e a do mês até as 19:00 do último pregão delas. No intradiário, fica de fora a última vela do pregão, até que o pregão feche às 19:00 ou uma releitura traga a vela seguinte. Essa vela pode estar em formação, ou ter sido lida pela metade numa série que o cache ainda segura. Também fica de fora a vela transitória do fim do intradiário ([Estratégia de cache em camadas](#estratégia-de-cache-em-camadas)). Assim, o padrão não some na releitura quando a vela fechada substitui a parcial. A exceção é a série vencida do Room, que a tela já avisa.
 - Resultados com indicação visual de tendência (alta/baixa, continuação/reversão) e estrelas de confiabilidade.
 - O botão de buscar de novo, na barra inferior dos resultados, refaz a varredura com a mesma seleção, como depois de uma falha passageira de rede. O par que falhar de novo volta ao aviso, mesmo que o aviso tenha sido fechado.
 
