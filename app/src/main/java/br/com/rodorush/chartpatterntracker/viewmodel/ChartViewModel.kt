@@ -18,7 +18,6 @@ import br.com.rodorush.chartpatterntracker.model.PatternOccurrence
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -67,8 +66,13 @@ class ChartViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading
+    private val fetch = ExclusiveJob(viewModelScope)
+
+    /** Ligado enquanto a busca do último [fetchData] não terminou. */
+    val isLoading: StateFlow<Boolean> = fetch.running
+
+    /** Pedido do [fetchData] em curso, para o mesmo pedido repetido não recomeçar a busca. */
+    private var currentRequest: FetchRequest? = null
 
     private val _isStale = MutableStateFlow(false)
 
@@ -157,6 +161,26 @@ class ChartViewModel(
         Log.d(TAG, "API key definida com sucesso")
     }
 
+    private data class FetchRequest(
+        val ticker: String,
+        val range: String,
+        val interval: String,
+        val detectPatterns: Boolean,
+        val patternIds: List<String>
+    )
+
+    /**
+     * Busca a série do par e, com [detectPatterns], os padrões dela, e publica o resultado em
+     * [candlestickData], [patternsData], [isStale] e [error].
+     *
+     * A última chamada vence: ela cancela a busca anterior ainda em curso e só começa depois que
+     * ela termina, para a anterior não gravar por cima, e [isLoading] segue ligado até ela
+     * terminar. A exceção é o mesmo pedido de novo com a busca dele em curso, como quando a tela
+     * volta à composição na recriação da Activity: a busca em curso segue, sem recomeçar nem
+     * gastar outra chamada da `updateCandlesticks`.
+     *
+     * @param patternIds IDs dos padrões a detectar; ignorado sem [detectPatterns].
+     */
     fun fetchData(
         ticker: String,
         range: String,
@@ -164,16 +188,22 @@ class ChartViewModel(
         detectPatterns: Boolean = true,
         patternIds: List<String> = emptyList()
     ) {
+        val request = FetchRequest(ticker, range, interval, detectPatterns, patternIds)
+        if (fetch.isActive && request == currentRequest) {
+            Log.d(TAG, "fetchData($ticker,$interval) já em curso; segue a busca anterior")
+            return
+        }
         _isStale.value = false
         if (ticker.isBlank() || interval.isBlank()) {
             Log.e(TAG, "Ticker ou interval inválidos: ticker=$ticker, interval=$interval")
             _error.value = "Parâmetros inválidos"
-            _isLoading.value = false
+            fetch.cancel()
+            currentRequest = null
             return
         }
 
-        _isLoading.value = true
-        viewModelScope.launch {
+        currentRequest = request
+        fetch.replace {
             Log.d(TAG, "Iniciando fetchData para ticker=$ticker, range=$range, interval=$interval")
             try {
                 val load = try {
@@ -248,10 +278,8 @@ class ChartViewModel(
                 _candlestickData.value = emptyList()
                 _patternsData.value = emptyMap()
                 _error.value = e.message ?: "Erro inesperado"
-            } finally {
-                _isLoading.value = false
-                Log.d(TAG, "fetchData concluído")
             }
+            Log.d(TAG, "fetchData concluído")
         }
     }
 

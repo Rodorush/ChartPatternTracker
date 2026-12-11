@@ -56,6 +56,16 @@ internal class ExclusiveJob(private val scope: CoroutineScope) {
         return true
     }
 
+    /**
+     * Cancela o trabalho em curso, se houver, e começa [block] no lugar dele: o mais recente
+     * vence. Como em [start], [block] só começa depois que o cancelado termina, e o cancelado
+     * não desliga [running], que segue ligado da troca até [block] terminar.
+     */
+    fun replace(block: suspend CoroutineScope.() -> Unit) {
+        current?.cancel()
+        start(block)
+    }
+
     /** Cancela o trabalho em curso e desliga [running] na hora, sem esperar o término dele. */
     fun cancel() {
         current?.cancel()

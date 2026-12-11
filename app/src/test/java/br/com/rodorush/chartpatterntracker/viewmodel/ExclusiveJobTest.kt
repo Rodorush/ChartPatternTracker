@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -159,4 +160,95 @@ class ExclusiveJobTest {
         assertFalse(exclusive.running.value)
         assertFalse(exclusive.isActive)
     }
+
+    @Test
+    fun `replace cancela o trabalho em curso e roda o novo`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        val events = mutableListOf<String>()
+        exclusive.start {
+            try {
+                CompletableDeferred<Unit>().await()
+                events += "velho chegou ao fim"
+            } finally {
+                events += "velho terminou"
+            }
+        }
+        runCurrent()
+
+        exclusive.replace { events += "novo rodou" }
+        runCurrent()
+        assertEquals(listOf("velho terminou", "novo rodou"), events)
+        assertFalse(exclusive.running.value)
+    }
+
+    @Test
+    fun `replace nao desliga o running na troca`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        val values = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            exclusive.running.collect { values += it }
+        }
+        val releaseOld = CompletableDeferred<Unit>()
+        val releaseNew = CompletableDeferred<Unit>()
+        exclusive.start { uncancellable(releaseOld) }
+        runCurrent()
+
+        exclusive.replace { releaseNew.await() }
+        releaseOld.complete(Unit)
+        runCurrent()
+        assertTrue(exclusive.running.value)
+
+        releaseNew.complete(Unit)
+        runCurrent()
+        // Sem um false entre os dois true: o spinner não pisca na troca.
+        assertEquals(listOf(false, true, false), values)
+    }
+
+    @Test
+    fun `replace so comeca o novo depois que o cancelado termina`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        var data = "inicial"
+        val releaseOld = CompletableDeferred<Unit>()
+        exclusive.start {
+            uncancellable(releaseOld)
+            // Gravação do cancelado depois de um trecho que não atende ao cancelamento.
+            data = "velho"
+        }
+        runCurrent()
+
+        exclusive.replace { data = "novo" }
+        runCurrent()
+        assertEquals("inicial", data)
+
+        releaseOld.complete(Unit)
+        runCurrent()
+        assertEquals("novo", data)
+    }
+
+    @Test
+    fun `replace sem trabalho em curso funciona como start`() = runTest {
+        val exclusive = ExclusiveJob(backgroundScope)
+        val release = CompletableDeferred<Unit>()
+        exclusive.replace { release.await() }
+        runCurrent()
+        assertTrue(exclusive.running.value)
+        assertTrue(exclusive.isActive)
+
+        release.complete(Unit)
+        runCurrent()
+        assertFalse(exclusive.running.value)
+        assertFalse(exclusive.isActive)
+    }
+
+    @Test
+    fun `replace com bloco que termina sem suspender desliga o running`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val exclusive = ExclusiveJob(backgroundScope)
+            exclusive.start { CompletableDeferred<Unit>().await() }
+
+            exclusive.replace { }
+
+            assertFalse(exclusive.running.value)
+            assertFalse(exclusive.isActive)
+        }
 }
