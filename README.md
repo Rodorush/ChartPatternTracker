@@ -555,7 +555,7 @@ O app segue instalado depois, com a sessão e o cache. Espresso e Compose Test e
 - **Firebase Authentication** gerencia hashing/salt de senhas e tokens de sessão.
 - **Firebase App Check** está integrado ao app (Play Integrity em release, Debug Provider em desenvolvimento).
 - **Tokens sensíveis** (Brapi, WebClientId) ficam em `local.properties`, **fora do versionamento**.
-- **Regras do Firestore e do Storage** (`firestore.rules` e `storage.rules`) exigem login para ler e bloqueiam toda escrita pelo cliente. No Firestore, a leitura vale só para `candlesticks`, `candlestick_patterns` e `assets`. Quem grava é a Cloud Function, pelo Admin SDK.
+- **Regras do Firestore e do Storage** (`firestore.rules` e `storage.rules`) exigem login para ler e bloqueiam toda escrita pelo cliente. No Firestore, a leitura vale só para `candlesticks` e `candlestick_patterns`. Quem grava é a Cloud Function, pelo Admin SDK.
 - **Transporte HTTPS** automático via Firebase e Retrofit.
 - **Dados coletados**, conforme a [Política de Privacidade](https://chartpatterntracker.web.app/privacy): e-mail e nome de exibição, provedor de login, relatórios de falha (Crashlytics), métricas de uso (Analytics) e identificadores de integridade (App Check). Cotações e candles em cache ficam só no aparelho (Room).
 
