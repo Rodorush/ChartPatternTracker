@@ -115,6 +115,7 @@
     <string name="chart_error_no_candles">Sem velas no período.</string>
     <string name="chart_error_not_in_plan">Tempo gráfico indisponível para este ativo.</string>
     <string name="chart_error_fetch_failed">Não foi possível obter os dados do gráfico.</string>
+    <string name="no_patterns_found">Nenhum padrão encontrado.</string>
     <string name="pattern_display_title">Exibição dos padrões</string>
     <string name="pattern_display_all">Todas as ocorrências</string>
     <string name="pattern_display_only_recent">Somente nas velas atuais</string>
