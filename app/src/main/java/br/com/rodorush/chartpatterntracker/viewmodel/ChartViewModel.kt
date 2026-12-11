@@ -169,7 +169,8 @@ class ChartViewModel(
 
     /**
      * Busca a série do par e, com [detectPatterns], os padrões dela, e publica o resultado em
-     * [candlestickData], [patternsData], [isStale] e [error].
+     * [candlestickData], [patternsData], [isStale] e [error]. O erro da busca anterior sai quando
+     * a nova começa.
      *
      * A última chamada vence: ela cancela a busca anterior ainda em curso e só começa depois que
      * ela termina, para a anterior não gravar por cima, e [isLoading] segue ligado até ela
@@ -197,6 +198,7 @@ class ChartViewModel(
         val request = FetchRequest(ticker, range, interval, detectPatterns, patternIds)
         val started = fetch.replace(request) {
             _isStale.value = false
+            _error.value = null
             Log.d(TAG, "Iniciando fetchData para ticker=$ticker, range=$range, interval=$interval")
             try {
                 val load = try {
