@@ -117,6 +117,7 @@ A varredura em três passos e o que ela devolve:
 - Gráfico de candlestick interativo (`ChartDetailScreen`).
 - 90 dias de histórico OHLCV.
 - Marcação automática das ocorrências detectadas.
+- Sem série para mostrar, um aviso no idioma do app diz o motivo: a série veio sem velas, o plano do token da Brapi não libera o tempo gráfico para o ativo, ou nenhuma fonte respondeu.
 
 ### Cotações em tempo real
 - Tela `RealTimeQuotesScreen` para preços atualizados.

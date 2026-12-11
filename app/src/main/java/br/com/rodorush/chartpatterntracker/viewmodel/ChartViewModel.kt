@@ -35,6 +35,39 @@ data class ScreeningScan(
     val emptySeries: Boolean = false
 )
 
+/**
+ * Por que a busca do gráfico não trouxe a série. A tela mostra o texto de cada um no idioma
+ * do app.
+ */
+enum class ChartError {
+    /** A série veio sem velas, como a do ativo sem negócios no período. */
+    NO_CANDLES,
+
+    /** O plano do token da Brapi não libera o tempo gráfico para o ativo. */
+    NOT_IN_PLAN,
+
+    /**
+     * Nenhuma fonte entregou a série, nem o Room vencido. Vale também para o pedido sem ticker
+     * ou sem tempo gráfico e para o erro inesperado.
+     */
+    FETCH_FAILED
+}
+
+/**
+ * Erro que o gráfico mostra para o resultado do [loadSeries] de um par.
+ *
+ * @return `null` quando a busca trouxe velas, inclusive as do Room vencido.
+ */
+internal fun chartErrorOf(outcome: Result<SeriesLoad>): ChartError? {
+    val failure = outcome.exceptionOrNull()
+    return when {
+        failure is IntervalNotInPlanException -> ChartError.NOT_IN_PLAN
+        failure != null -> ChartError.FETCH_FAILED
+        outcome.getOrNull()?.candles.isNullOrEmpty() -> ChartError.NO_CANDLES
+        else -> null
+    }
+}
+
 class ChartViewModel(
     private val preferences: SharedPreferences,
     private val repository: CandlestickRepository
@@ -63,8 +96,13 @@ class ChartViewModel(
     private val _currentSource = MutableStateFlow<AssetDataSource>(BrapiDataSource())
     val currentSource: StateFlow<AssetDataSource> = _currentSource
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error
+    private val _error = MutableStateFlow<ChartError?>(null)
+
+    /**
+     * Erro da última busca do [fetchData]; `null` enquanto ela corre e quando ela trouxe a
+     * série.
+     */
+    val error: StateFlow<ChartError?> = _error
 
     private val fetch = ExclusiveJob(viewModelScope)
 
@@ -107,7 +145,6 @@ class ChartViewModel(
         setDataSource(savedSource)
         if (BuildConfig.BRAPI_TOKEN.isBlank()) {
             Log.w(TAG, "BRAPI_TOKEN está vazio. Verifique BuildConfig.")
-            _error.value = "Chave da API inválida"
         } else {
             _currentSource.value.setApiKey(BuildConfig.BRAPI_TOKEN)
         }
@@ -152,7 +189,6 @@ class ChartViewModel(
     fun setApiKey(apiKey: String) {
         if (apiKey.isBlank()) {
             Log.w(TAG, "Tentativa de definir API key vazia")
-            _error.value = "Chave da API não pode ser vazia"
             return
         }
         _currentSource.value.setApiKey(apiKey)
@@ -169,8 +205,8 @@ class ChartViewModel(
 
     /**
      * Busca a série do par e, com [detectPatterns], os padrões dela, e publica o resultado em
-     * [candlestickData], [patternsData], [isStale] e [error]. O erro da busca anterior sai quando
-     * a nova começa.
+     * [candlestickData], [patternsData], [isStale] e [error], que diz o [ChartError] da busca sem
+     * série. O erro da busca anterior sai quando a nova começa.
      *
      * A última chamada vence: ela cancela a busca anterior ainda em curso e só começa depois que
      * ela termina, para a anterior não gravar por cima, e [isLoading] segue ligado até ela
@@ -190,7 +226,7 @@ class ChartViewModel(
         if (ticker.isBlank() || interval.isBlank()) {
             Log.e(TAG, "Ticker ou interval inválidos: ticker=$ticker, interval=$interval")
             _isStale.value = false
-            _error.value = "Parâmetros inválidos"
+            _error.value = ChartError.FETCH_FAILED
             fetch.cancel()
             return
         }
@@ -201,8 +237,8 @@ class ChartViewModel(
             _error.value = null
             Log.d(TAG, "Iniciando fetchData para ticker=$ticker, range=$range, interval=$interval")
             try {
-                val load = try {
-                    loadSeries(
+                val outcome = try {
+                    val load = loadSeries(
                         ticker = ticker,
                         timeframe = interval,
                         fromRepository = { repository.fetchCandlesticks(ticker, interval, range) },
@@ -216,12 +252,12 @@ class ChartViewModel(
                         },
                         fromStaleCache = { repository.cachedCandlesticks(ticker, interval) }
                     )
+                    Result.success(load)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: IntervalNotInPlanException) {
                     // Recusa esperada, já registrada no repositório.
-                    _error.value = "Nenhum dado disponível"
-                    null
+                    Result.failure(e)
                 } catch (e: Exception) {
                     Log.e(
                         TAG,
@@ -231,13 +267,13 @@ class ChartViewModel(
                         "interval" to interval,
                         "range" to range
                     )
-                    _error.value = e.message ?: "Falha ao buscar dados iniciais"
-                    null
+                    Result.failure(e)
                 }
 
+                _error.value = chartErrorOf(outcome)
+                val load = outcome.getOrNull()
                 if (load != null && load.candles.isEmpty()) {
                     Log.w(TAG, "Nenhum dado retornado para $ticker-$interval")
-                    _error.value = "Nenhum dado disponível"
                 }
                 _isStale.value = load?.stale == true
 
@@ -272,7 +308,7 @@ class ChartViewModel(
                 )
                 _candlestickData.value = emptyList()
                 _patternsData.value = emptyMap()
-                _error.value = e.message ?: "Erro inesperado"
+                _error.value = ChartError.FETCH_FAILED
             }
             Log.d(TAG, "fetchData concluído")
         }
