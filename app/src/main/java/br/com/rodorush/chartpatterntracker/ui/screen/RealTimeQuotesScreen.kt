@@ -15,14 +15,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.com.rodorush.chartpatterntracker.R
 import br.com.rodorush.chartpatterntracker.model.AssetItem
+import br.com.rodorush.chartpatterntracker.ui.component.SearchField
 import br.com.rodorush.chartpatterntracker.util.LocalAssetsProvider
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
@@ -87,17 +86,11 @@ fun RealTimeQuotesScreen(
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        TextField(
+                        SearchField(
                             value = searchText,
                             onValueChange = { searchText = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(R.string.search_assets)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = stringResource(R.string.search)
-                                )
-                            }
+                            placeholder = stringResource(R.string.search_assets),
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
