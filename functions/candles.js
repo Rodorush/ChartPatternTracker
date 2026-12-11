@@ -25,13 +25,30 @@ function toCandlesticks(history, fetchedAt) {
   }));
 }
 
+const PRICE_FIELDS = ["open", "high", "low", "close"];
+
 /**
- * Início da janela que a resposta cobre: o menor `time` válido entre as velas,
- * em ms epoch. Item sem data válida (`time` 0 ou `NaN`) não conta, para não
- * alargar a janela até o começo da série.
+ * Se o item convertido (`toCandlesticks`) é vela: data válida e os quatro
+ * preços em número. A Brapi manda alguns ETFs de renda fixa no `1d` e no
+ * `1wk` com `open: null` em todos os itens, e uma vela sem abertura não serve
+ * aos detectores. O `volume` é opcional, como no app.
  *
- * @param {Array<Object>} candlesticks velas da resposta (`toCandlesticks`).
- * @return {?number} o início da janela, ou `null` sem nenhuma vela válida.
+ * @param {Object} candle item de `toCandlesticks`.
+ * @return {boolean} se o item pode ser gravado e devolvido como vela.
+ */
+function isCandle(candle) {
+  return Number.isFinite(candle.time) && candle.time > 0 &&
+    PRICE_FIELDS.every((field) => Number.isFinite(candle[field]));
+}
+
+/**
+ * Início da janela que a resposta cobre: o menor `time` válido entre os
+ * itens, em ms epoch. Item sem data válida (`time` 0 ou `NaN`) não conta,
+ * para não alargar a janela até o começo da série. O item com data e sem
+ * preço conta: a resposta cobre aquele horário, mesmo sem vela nele.
+ *
+ * @param {Array<Object>} candlesticks itens da resposta (`toCandlesticks`).
+ * @return {?number} o início da janela, ou `null` sem nenhuma data válida.
  */
 function findWindowStart(candlesticks) {
   const times = candlesticks
@@ -50,6 +67,10 @@ function findWindowStart(candlesticks) {
  * resposta seguinte; a das 17:00, no pregão seguinte. Sem a remoção, cada
  * releitura deixaria uma dessas velas no meio da série.
  *
+ * O horário cujo item a Brapi mandou sem preço também sai, porque a chamada
+ * não grava vela nele (`isCandle`): é como o documento gravado com
+ * `open: null` antes do descarte deixa o Firestore.
+ *
  * Documento gravado por uma leitura igual ou mais nova que esta fica: é o de
  * uma chamada simultânea para o mesmo par, que terminou antes e pode ter
  * trazido uma vela que esta leitura ainda não viu.
@@ -57,7 +78,8 @@ function findWindowStart(candlesticks) {
  * @param {Array<{time: number, fetchedAt: ?number}>} existing documentos já
  * gravados na janela da resposta, com `time` e `fetchedAt` em ms epoch. Os
  * demais campos voltam como vieram.
- * @param {Array<Object>} candlesticks velas da resposta (`toCandlesticks`).
+ * @param {Array<Object>} candlesticks velas que a chamada grava, só as que
+ * passam em `isCandle`.
  * @param {number} fetchedAt instante da consulta desta chamada à Brapi.
  * @return {Array<Object>} os itens de `existing` que a resposta não trouxe e
  * que vieram de uma leitura mais antiga que esta, ou sem carimbo.
@@ -68,4 +90,4 @@ function findStaleDocs(existing, candlesticks, fetchedAt) {
     !returned.has(doc.time) && !(doc.fetchedAt >= fetchedAt));
 }
 
-module.exports = {toCandlesticks, findWindowStart, findStaleDocs};
+module.exports = {toCandlesticks, isCandle, findWindowStart, findStaleDocs};

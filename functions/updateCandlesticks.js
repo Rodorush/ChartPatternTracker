@@ -7,6 +7,7 @@ const {consumeQuota} = require("./rateLimit");
 const {PLAN_INTERVAL_REASON, isIntervalNotInPlan} = require("./brapiError");
 const {
   toCandlesticks,
+  isCandle,
   findWindowStart,
   findStaleDocs,
 } = require("./candles");
@@ -40,18 +41,20 @@ async function reserveCall(uid) {
 }
 
 /**
- * Documentos da série gravados do horário da primeira vela da resposta em
- * diante que a resposta não trouxe de novo (`findStaleDocs`). A consulta lê só
- * `time` e `fetchedAt`, mas cada documento da janela conta como uma leitura.
+ * Documentos da série gravados do início da janela da resposta em diante que
+ * a chamada não grava de novo (`findStaleDocs`). A consulta lê só `time` e
+ * `fetchedAt`, mas cada documento da janela conta como uma leitura.
  *
  * @param {Object} series subcoleção `candlesticks/{ticker}/{timeframe}`.
- * @param {Array<Object>} candlesticks velas da resposta.
+ * @param {?number} windowStart início da janela (`findWindowStart`), em ms
+ * epoch; `null` quando a resposta não tem item com data válida, e então nada
+ * é apagado.
+ * @param {Array<Object>} candlesticks velas que a chamada grava.
  * @param {number} fetchedAt instante da consulta desta chamada à Brapi.
  * @return {Promise<Array<{ref: Object, time: number}>>} os documentos a
- * apagar; nenhum quando a resposta não tem vela com data válida.
+ * apagar.
  */
-async function findStaleInWindow(series, candlesticks, fetchedAt) {
-  const windowStart = findWindowStart(candlesticks);
+async function findStaleInWindow(series, windowStart, candlesticks, fetchedAt) {
   if (windowStart === null) return [];
   const snapshot = await series
       .where("time", ">=", windowStart)
@@ -73,11 +76,17 @@ async function findStaleInWindow(series, candlesticks, fetchedAt) {
  * pode estar parcial. No intradiário, ela é a penúltima: a última é a vela
  * transitória.
  *
- * A resposta substitui no Firestore a janela que cobre, da primeira vela em
- * diante: os documentos que a Brapi não devolveu de novo são apagados no
- * mesmo batch (`findStaleDocs`), como a vela transitória do fim do
- * intradiário, que ela retira depois. O documento gravado por
- * uma chamada mais nova fica. A resposta sem velas não grava nem apaga nada.
+ * Item sem data válida ou sem um dos quatro preços não é vela (`isCandle`):
+ * não é gravado nem devolvido, e o descarte vai para o log como aviso. Para
+ * o par cujos itens vêm todos assim, como alguns ETFs de renda fixa no `1d`
+ * e no `1wk`, com `open: null`, a resposta é a lista vazia.
+ *
+ * A resposta substitui no Firestore a janela que cobre, do primeiro item com
+ * data válida em diante: os documentos que a chamada não grava de novo são
+ * apagados no mesmo batch (`findStaleDocs`), como a vela transitória do fim
+ * do intradiário, que a Brapi retira depois, e o horário cujo item veio sem
+ * preço. O documento gravado por uma chamada mais nova fica. A resposta sem
+ * nenhum item não grava nem apaga nada.
  *
  * Só atende usuário logado e só aceita `ticker` e `timeframe` válidos
  * (ver `validation.js`). Cada usuário tem uma cota diária de chamadas
@@ -132,13 +141,23 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
     });
 
     const history = response.data.results[0].historicalDataPrice;
-    const candlesticks = toCandlesticks(history, fetchedAt);
+    const items = toCandlesticks(history, fetchedAt);
+    const candlesticks = items.filter(isCandle);
+    if (candlesticks.length < items.length) {
+      logger.warn("Itens da Brapi sem vela válida descartados", {
+        ticker,
+        timeframe,
+        descartados: items.length - candlesticks.length,
+        total: items.length,
+      });
+    }
 
     const series = admin.firestore()
         .collection("candlesticks")
         .doc(ticker)
         .collection(timeframe);
-    const stale = await findStaleInWindow(series, candlesticks, fetchedAt);
+    const stale = await findStaleInWindow(
+        series, findWindowStart(items), candlesticks, fetchedAt);
 
     const batch = admin.firestore().batch();
     candlesticks.forEach((candle) => {
