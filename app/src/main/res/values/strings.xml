@@ -128,6 +128,9 @@
     <string name="verify_email_session_ended">Sua sessão terminou. Entre de novo para continuar.</string>
     <string name="verify_email_not_yet">Ainda não detectamos a confirmação. Clique no link do e-mail e tente de novo.</string>
     <string name="verify_email_sent">E-mail reenviado.</string>
+    <string name="login_email_required">Informe o e-mail.</string>
+    <string name="login_email_invalid">E-mail inválido.</string>
+    <string name="login_password_required">Informe a senha.</string>
     <string name="forgot_password_link">Esqueci minha senha</string>
     <string name="forgot_password_title">Recuperar senha</string>
     <string name="forgot_password_instructions">Informe o e-mail da sua conta. Enviaremos um link para você definir uma nova senha.</string>
