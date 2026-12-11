@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,9 +39,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import br.com.rodorush.chartpatterntracker.model.Candlestick
 import br.com.rodorush.chartpatterntracker.model.TimeframeItem
 import br.com.rodorush.chartpatterntracker.R
+import br.com.rodorush.chartpatterntracker.viewmodel.ChartError
 import br.com.rodorush.chartpatterntracker.viewmodel.ChartViewModel
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import br.com.rodorush.chartpatterntracker.util.LocalPatternProvider
 import br.com.rodorush.customlogs.Log
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,14 @@ import org.json.JSONObject
 import org.koin.androidx.compose.koinViewModel
 
 private const val TAG = "ChartDetailScreen"
+
+/** Texto do aviso de cada [ChartError], no idioma do app. */
+@StringRes
+internal fun chartErrorMessage(error: ChartError): Int = when (error) {
+    ChartError.NO_CANDLES -> R.string.chart_error_no_candles
+    ChartError.NOT_IN_PLAN -> R.string.chart_error_not_in_plan
+    ChartError.FETCH_FAILED -> R.string.chart_error_fetch_failed
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -266,10 +277,13 @@ fun ChartDetailScreen(
                         CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     }
 
-                    if (error != null) {
+                    error?.let {
                         Text(
-                            text = "Error: $error",
-                            modifier = Modifier.align(Alignment.Center)
+                            text = stringResource(chartErrorMessage(it)),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 24.dp)
                         )
                     }
                 }
