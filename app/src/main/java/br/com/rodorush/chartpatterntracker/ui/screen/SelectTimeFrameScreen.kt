@@ -36,9 +36,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,21 +67,15 @@ fun SelectTimeframesScreen(
     val timeframes = TimeframeItem.availableTimeframes
     val selectedTimeframes by viewModel.selectedTimeframes.collectAsState()
 
-    // Inicializa checkStates com base nos timeframes e selectedTimeframes
-    val checkStates = remember(timeframes, selectedTimeframes) {
-        mutableStateListOf<Boolean>().apply {
-            addAll(timeframes.map { timeframe ->
-                selectedTimeframes.any { it.value == timeframe.value }
-            })
-        }
-    }
+    // Marcações pelo valor do tempo gráfico, como "1d". Sobrevivem à recriação da Activity, mas não
+    // à saída do passo: nos pontos de saída, o ViewModel as guarda, pela regra de selectionToSave.
+    var checkedValues by rememberStepChecks(selectedTimeframes.map { it.value })
 
-    // Ao sair do passo, os checkStates se perdem; o ViewModel os guarda, pela regra de selectionToSave.
     fun saveSelectionIfChanged() {
-        selectionToSave(timeframes, checkStates, viewModel.selectedTimeframes.value) { it.value }
+        selectionToSave(timeframes, checkedValues, viewModel.selectedTimeframes.value) { it.value }
             ?.let(viewModel::updateSelectedTimeframes)
     }
-    var searchText by remember { mutableStateOf("") }
+    var searchText by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val filteredIndices = remember(searchText, timeframes, context) {
         timeframes.mapIndexedNotNull { index, timeframe ->
@@ -98,7 +92,7 @@ fun SelectTimeframesScreen(
     // Voltar da barra e do sistema: os dois levam ao passo 2. A lista é fixa e nunca vem vazia,
     // então a gravação sem condição não apaga a seleção salva.
     fun leaveStep() {
-        viewModel.updateSelectedTimeframes(timeframes.filterIndexed { index, _ -> checkStates[index] })
+        viewModel.updateSelectedTimeframes(timeframes.filter { it.value in checkedValues })
         viewModel.setAllTimeframesChecked(allChecked)
         onNavigateBack()
     }
@@ -150,7 +144,7 @@ fun SelectTimeframesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val selected = timeframes.filterIndexed { index, _ -> checkStates[index] }
+                    val selected = timeframes.filter { it.value in checkedValues }
                     IconButton(onClick = { leaveStep() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
@@ -228,12 +222,12 @@ fun SelectTimeframesScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
-                            checked = checkStates[index],
+                            checked = timeframe.value in checkedValues,
                             onCheckedChange = { isChecked ->
-                                checkStates[index] = isChecked
-                                if (checkStates.all { it }) {
+                                checkedValues = if (isChecked) checkedValues + timeframe.value else checkedValues - timeframe.value
+                                if (timeframes.all { it.value in checkedValues }) {
                                     viewModel.setAllTimeframesChecked(true)
-                                } else if (checkStates.none { it }) {
+                                } else if (timeframes.none { it.value in checkedValues }) {
                                     viewModel.setAllTimeframesChecked(false)
                                 }
                             }
@@ -257,12 +251,11 @@ fun SelectTimeframesScreen(
                     checked = allChecked,
                     onCheckedChange = { toggled ->
                         viewModel.setAllTimeframesChecked(toggled)
-                        for (i in checkStates.indices) {
-                            checkStates[i] = toggled
-                        }
+                        val values = timeframes.map { it.value }
+                        checkedValues = if (toggled) checkedValues + values else checkedValues - values.toSet()
                     }
                 )
-                val selectedCount = checkStates.count { it }
+                val selectedCount = timeframes.count { it.value in checkedValues }
                 Text(
                     stringResource(R.string.total_count, selectedCount, timeframes.size)
                 )
