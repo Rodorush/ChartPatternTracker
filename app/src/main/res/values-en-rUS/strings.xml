@@ -115,6 +115,7 @@
     <string name="chart_error_no_candles">No candles in the period.</string>
     <string name="chart_error_not_in_plan">Timeframe not available for this asset.</string>
     <string name="chart_error_fetch_failed">Could not get the chart data.</string>
+    <string name="no_patterns_found">No patterns found.</string>
     <string name="pattern_display_title">Pattern display</string>
     <string name="pattern_display_all">All occurrences</string>
     <string name="pattern_display_only_recent">Only on the latest candles</string>
