@@ -96,8 +96,9 @@ fun SelectChartPatternScreen(
     }
     var searchText by rememberSaveable { mutableStateOf("") }
     val filteredIndices = remember(searchText, patterns) {
+        val query = searchText.trim()
         patterns.mapIndexedNotNull { index, pattern ->
-            if (pattern.getLocalized("name").contains(searchText, ignoreCase = true)) index else null
+            if (pattern.getLocalized("name").contains(query, ignoreCase = true)) index else null
         }
     }
     val allChecked by viewModel.allPatternsChecked.collectAsState()

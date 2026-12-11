@@ -127,7 +127,8 @@ fun RealTimeQuotesScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                val filtered = assets.filter { it.ticker.contains(searchText, ignoreCase = true) }
+                val query = searchText.trim()
+                val filtered = assets.filter { it.ticker.contains(query, ignoreCase = true) }
                 items(filtered) { asset ->
                     Row(
                         modifier = Modifier

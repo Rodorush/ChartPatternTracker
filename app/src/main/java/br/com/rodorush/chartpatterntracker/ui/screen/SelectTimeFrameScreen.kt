@@ -78,9 +78,10 @@ fun SelectTimeframesScreen(
     var searchText by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val filteredIndices = remember(searchText, timeframes, context) {
+        val query = searchText.trim()
         timeframes.mapIndexedNotNull { index, timeframe ->
             val name = context.getString(timeframe.nameRes)
-            if (name.contains(searchText, ignoreCase = true) || timeframe.value.contains(searchText, ignoreCase = true)) {
+            if (name.contains(query, ignoreCase = true) || timeframe.value.contains(query, ignoreCase = true)) {
                 index
             } else {
                 null

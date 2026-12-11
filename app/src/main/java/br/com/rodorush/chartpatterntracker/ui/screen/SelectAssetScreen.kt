@@ -94,9 +94,10 @@ fun SelectAssetsScreen(
     }
     var searchText by rememberSaveable { mutableStateOf("") }
     val filteredIndices = remember(searchText, assets) {
+        val query = searchText.trim()
         assets.mapIndexedNotNull { index, asset ->
-            if (asset.ticker.contains(searchText, ignoreCase = true) ||
-                asset.displayName.contains(searchText, ignoreCase = true)) index else null
+            if (asset.ticker.contains(query, ignoreCase = true) ||
+                asset.displayName.contains(query, ignoreCase = true)) index else null
         }
     }
     val allChecked by viewModel.allAssetsChecked.collectAsState()
