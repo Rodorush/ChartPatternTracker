@@ -21,10 +21,16 @@ import kotlinx.coroutines.withContext
 internal class ExclusiveJob(private val scope: CoroutineScope) {
     private val _running = MutableStateFlow(false)
 
-    /** Ligado desde o [start] até o trabalho atual terminar ou ser cancelado por [cancel]. */
+    /**
+     * Ligado desde o [start] ou o [replace] até o trabalho atual terminar ou ser cancelado por
+     * [cancel].
+     */
     val running: StateFlow<Boolean> = _running
 
     private var current: Job? = null
+
+    /** Chave do [replace] que começou o trabalho atual; `null` quando ele veio do [start]. */
+    private var currentKey: Any? = null
 
     /** `true` enquanto o trabalho atual não terminou nem foi cancelado. */
     val isActive: Boolean get() = current?.isActive == true
@@ -38,7 +44,44 @@ internal class ExclusiveJob(private val scope: CoroutineScope) {
      */
     fun start(block: suspend CoroutineScope.() -> Unit): Boolean {
         if (isActive) return false
+        launchAfter(current, key = null, block)
+        return true
+    }
+
+    /**
+     * Começa [block] no lugar do trabalho em curso, que é cancelado: o mais recente vence. A
+     * exceção é o trabalho em curso com a mesma [key], que segue sem [block] começar, porque
+     * daria o mesmo resultado.
+     *
+     * Como em [start], [block] só começa depois que o cancelado termina, para o cancelado não
+     * gravar por cima dele. [running] segue ligado da troca até [block] terminar.
+     *
+     * @param key identifica o pedido: dois pedidos com chaves iguais por `equals` são o mesmo.
+     * @return `false` quando o trabalho em curso tem a mesma [key] e [block] não foi iniciado.
+     */
+    fun replace(key: Any, block: suspend CoroutineScope.() -> Unit): Boolean {
+        if (isActive && key == currentKey) return false
         val previous = current
+        launchAfter(previous, key, block)
+        // Cancelado depois de o novo virar o atual: com o Dispatchers.Main.immediate, o trabalho
+        // suspenso num ponto que atende ao cancelamento termina dentro do próprio cancel, e o
+        // aviso de término dele desligaria running se ainda fosse o atual.
+        previous?.cancel()
+        return true
+    }
+
+    /** Cancela o trabalho em curso e desliga [running] na hora, sem esperar o término dele. */
+    fun cancel() {
+        current?.cancel()
+        _running.value = false
+    }
+
+    /** Começa [block] como o trabalho atual, depois que [previous] terminar. */
+    private fun launchAfter(
+        previous: Job?,
+        key: Any?,
+        block: suspend CoroutineScope.() -> Unit
+    ) {
         val job = scope.launch(start = CoroutineStart.LAZY) {
             // A espera não atende ao cancelamento: o trabalho cancelado durante ela só termina
             // depois do anterior, e quem vier em seguida espera a fila inteira, não só ele.
@@ -50,25 +93,9 @@ internal class ExclusiveJob(private val scope: CoroutineScope) {
         // Dispatchers.Main.immediate, um bloco que termina sem suspender, ou o job lançado em
         // escopo já cancelado, terminaria antes e deixaria running ligado.
         current = job
+        currentKey = key
         _running.value = true
         job.invokeOnCompletion { if (current === job) _running.value = false }
         job.start()
-        return true
-    }
-
-    /**
-     * Cancela o trabalho em curso, se houver, e começa [block] no lugar dele: o mais recente
-     * vence. Como em [start], [block] só começa depois que o cancelado termina, e o cancelado
-     * não desliga [running], que segue ligado da troca até [block] terminar.
-     */
-    fun replace(block: suspend CoroutineScope.() -> Unit) {
-        current?.cancel()
-        start(block)
-    }
-
-    /** Cancela o trabalho em curso e desliga [running] na hora, sem esperar o término dele. */
-    fun cancel() {
-        current?.cancel()
-        _running.value = false
     }
 }

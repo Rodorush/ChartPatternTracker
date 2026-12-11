@@ -71,14 +71,12 @@ class ChartViewModel(
     /** Ligado enquanto a busca do último [fetchData] não terminou. */
     val isLoading: StateFlow<Boolean> = fetch.running
 
-    /** Pedido do [fetchData] em curso, para o mesmo pedido repetido não recomeçar a busca. */
-    private var currentRequest: FetchRequest? = null
-
     private val _isStale = MutableStateFlow(false)
 
     /**
      * `true` quando a série de [candlestickData] veio do Room vencido, porque nenhuma fonte
-     * respondeu; a tela avisa que ela pode estar desatualizada. Volta a `false` a cada [fetchData].
+     * respondeu; a tela avisa que ela pode estar desatualizada. Volta a `false` quando uma busca
+     * do [fetchData] começa.
      */
     val isStale: StateFlow<Boolean> = _isStale
 
@@ -188,22 +186,17 @@ class ChartViewModel(
         detectPatterns: Boolean = true,
         patternIds: List<String> = emptyList()
     ) {
-        val request = FetchRequest(ticker, range, interval, detectPatterns, patternIds)
-        if (fetch.isActive && request == currentRequest) {
-            Log.d(TAG, "fetchData($ticker,$interval) já em curso; segue a busca anterior")
-            return
-        }
-        _isStale.value = false
         if (ticker.isBlank() || interval.isBlank()) {
             Log.e(TAG, "Ticker ou interval inválidos: ticker=$ticker, interval=$interval")
+            _isStale.value = false
             _error.value = "Parâmetros inválidos"
             fetch.cancel()
-            currentRequest = null
             return
         }
 
-        currentRequest = request
-        fetch.replace {
+        val request = FetchRequest(ticker, range, interval, detectPatterns, patternIds)
+        val started = fetch.replace(request) {
+            _isStale.value = false
             Log.d(TAG, "Iniciando fetchData para ticker=$ticker, range=$range, interval=$interval")
             try {
                 val load = try {
@@ -281,11 +274,14 @@ class ChartViewModel(
             }
             Log.d(TAG, "fetchData concluído")
         }
+        if (!started) {
+            Log.d(TAG, "fetchData($ticker,$interval) já em curso; segue a busca anterior")
+        }
     }
 
     /**
      * Executa detecção isolada para um único (ticker, interval) sem mutar o estado público
-     * (`_candlestickData`, `_patternsData`, `_isLoading`, `_error`). Usado pelo screening em
+     * (`_candlestickData`, `_patternsData`, `isLoading`, `_error`). Usado pelo screening em
      * lote, onde o ChartViewModel é compartilhado e qualquer mutação causaria contaminação
      * cruzada entre iterações ou com a tela de gráfico ativa.
      *
