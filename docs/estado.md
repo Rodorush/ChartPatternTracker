@@ -17,14 +17,14 @@ Retrato de 11/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Próximo passo
 
-Fechar o C1: os cartões dele estão concluídos, e falta gravar o registro do ciclo em `docs/sprints/`. Depois, abrir o C2. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Fechar o C1: gravar o registro do ciclo em `docs/sprints/` e decidir o destino dos quatro cartões com a etiqueta `C1 Bancada` que estão no Backlog. Depois, abrir o C2. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
 O repositório é público no GitHub, sob Apache-2.0, com `CONTRIBUTING.md`, `SECURITY.md` e modelos de issue e de PR.
 
 - **Proteções:** relato privado de vulnerabilidade, secret scanning com push protection e proteção da `main`. A `main` só recebe PR, sem aprovação obrigatória, sem force push e sem deleção, e a regra vale também para o administrador.
-- **Abertas a contribuição:** nenhuma issue no momento. Cartão aberto a contribuição ganha issue espelho com `good first issue` ou `help wanted`, com o link no cartão.
+- **Abertas a contribuição:** nenhuma issue no momento. Como um cartão ganha issue espelho está no `CLAUDE.md`, em "Quadro do projeto".
 
 ## Para publicar
 
