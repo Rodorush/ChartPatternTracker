@@ -9,6 +9,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import br.com.rodorush.chartpatterntracker.ui.screen.ChartDetailScreen
 import br.com.rodorush.chartpatterntracker.ui.screen.ChartPatternDetailScreen
@@ -58,6 +59,9 @@ fun AppNavHost(
         navController.navigate(Screen.Profile.route) { launchSingleTop = true }
     }
 
+    // Os "voltar" das telas passam pelo dropUnlessResumed: o segundo toque de um toque duplo, ou
+    // um Voltar durante a animação de saída, chega à tela que já está saindo e desempilharia também
+    // a de baixo, deixando o NavHost vazio, com a tela em branco.
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -85,7 +89,7 @@ fun AppNavHost(
             )
             SelectChartPatternScreen(
                 viewModel = screeningViewModel,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                 onNextClick = { navController.navigate(Screen.SelectAssets.route) },
                 onNavigateToDetails = { patternId ->
                     navController.navigate(Screen.ChartPatternDetail.createRoute(patternId))
@@ -101,7 +105,7 @@ fun AppNavHost(
             CompositionLocalProvider(LocalAssetsProvider provides koinInject<AssetsProvider>()) {
                 SelectAssetsScreen(
                     viewModel = screeningViewModel,
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                     onNextClick = { navController.navigate(Screen.SelectTimeframes.route) },
                     onNavigateHome = { navController.popBackStack(Screen.Main.route, false) },
                     onChartClick = { ticker ->
@@ -115,7 +119,7 @@ fun AppNavHost(
         composable(Screen.RealTimeQuotes.route) {
             CompositionLocalProvider(LocalAssetsProvider provides koinInject<AssetsProvider>()) {
                 RealTimeQuotesScreen(
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                     onRowClick = { ticker ->
                         navController.navigate(Screen.ChartDetail.createRoute(ticker, "1d", null, false))
                     },
@@ -130,7 +134,7 @@ fun AppNavHost(
             )
             SelectTimeframesScreen(
                 viewModel = screeningViewModel,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                 onNextClick = { navController.navigate(Screen.ScreeningResults.route) },
                 onNavigateHome = { navController.popBackStack(Screen.Main.route, false) },
                 onNavigateToProfile = navigateToProfile
@@ -143,7 +147,7 @@ fun AppNavHost(
             )
             ScreeningResultsScreen(
                 viewModel = screeningViewModel,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                 onNavigateHome = { navController.popBackStack(Screen.Main.route, false) },
                 onCardClick = { ticker, timeframe, patternId ->
                     navController.navigate(Screen.ChartDetail.createRoute(ticker, timeframe, patternId))
@@ -174,7 +178,7 @@ fun AppNavHost(
                 timeframe = timeframe,
                 patternId = patternId,
                 detectPatterns = detectPatterns,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = dropUnlessResumed { navController.popBackStack() }
             )
         }
 
@@ -184,14 +188,14 @@ fun AppNavHost(
         ) { backStackEntry ->
             val patternId = backStackEntry.arguments?.getString("patternId") ?: ""
             ChartPatternDetailScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                 patternId = patternId
             )
         }
 
         composable(Screen.Settings.route) {
             SettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                 onNavigateToProfile = navigateToProfile,
                 onNavigateToDisclaimer = {
                     navController.navigate(Screen.Disclaimer.createRoute(readOnly = true))
@@ -219,13 +223,13 @@ fun AppNavHost(
                     }
                 },
                 onDecline = onLogout,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = dropUnlessResumed { navController.popBackStack() }
             )
         }
 
         composable(Screen.Profile.route) {
             ProfileScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                 // O aviso de risco volta sozinho no próximo cadastro, que ganha outro uid (NF-05).
                 onAccountDeleted = onLogout
             )

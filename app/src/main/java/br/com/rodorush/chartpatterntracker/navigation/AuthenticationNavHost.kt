@@ -1,6 +1,7 @@
 package br.com.rodorush.chartpatterntracker.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -49,7 +50,15 @@ fun AuthenticationNavHost(
             composable(ROUTE_REGISTER) {
                 RegisterScreen(
                     onSignedIn = onSignedIn,
-                    onNavigateToLogin = { navController.navigate(ROUTE_LOGIN) },
+                    // A seta e o "Entrar" voltam ao login que abriu o cadastro: um navigate
+                    // empilharia outro, e o Voltar do sistema traria o cadastro de novo. O
+                    // dropUnlessResumed descarta o segundo toque de um toque duplo, que chegaria
+                    // com o login já no topo e cairia no navigate de reserva.
+                    onNavigateToLogin = dropUnlessResumed {
+                        if (!navController.popBackStack(ROUTE_LOGIN, inclusive = false)) {
+                            navController.navigate(ROUTE_LOGIN)
+                        }
+                    },
                     onNavigateToVerifyEmail = {
                         navController.navigate(ROUTE_VERIFY_EMAIL) {
                             popUpTo(ROUTE_LOGIN) { inclusive = true }
@@ -59,7 +68,8 @@ fun AuthenticationNavHost(
             }
             composable(ROUTE_FORGOT_PASSWORD) {
                 ForgotPasswordScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    // Toque duplo no voltar: o segundo desempilharia também o login.
+                    onNavigateBack = dropUnlessResumed { navController.popBackStack() }
                 )
             }
             composable(ROUTE_VERIFY_EMAIL) {
