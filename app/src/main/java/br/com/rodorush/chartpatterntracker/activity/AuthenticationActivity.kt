@@ -59,8 +59,8 @@ class AuthenticationActivity : ComponentActivity() {
 
         setContent {
             ChartPatternTrackerTheme {
-                // targetSdk 35 (Android 15) impõe edge-to-edge; safeDrawingPadding mantém o
-                // conteúdo das telas de auth fora das barras de sistema e do teclado.
+                // Desde o targetSdk 35 (Android 15), o edge-to-edge é imposto; safeDrawingPadding
+                // mantém o conteúdo das telas de auth fora das barras de sistema e do teclado.
                 Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                     AuthenticationNavHost(onSignedIn = { openMenu() }, startDestination = startRoute)
                 }
