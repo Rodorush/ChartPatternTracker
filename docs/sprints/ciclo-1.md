@@ -121,3 +121,12 @@ Horários no fuso de Brasília (UTC−3).
   - C3: [Tratar no app a recusa por cota da updateCandlesticks](https://trello.com/c/6fYf5ieF), [Devolver na recusa por plano as velas que já estão no Room ou no Firestore](https://trello.com/c/8HTOsIM3) e [Devolver a cota quando a Brapi recusa o intervalo pelo plano](https://trello.com/c/Ua3PyApJ).
   - Sem ciclo: [Documentar como preencher candlestick_patterns num projeto Firebase próprio](https://trello.com/c/tGRb2GWl).
 - **Contribuição externa:** os seis cartões abertos a contribuição (issues #80 a #84 e #87) ficaram quatro semanas sem interessado e foram feitos pelo mantenedor no último dia do ciclo, dois por PR (#150, #151 e #152).
+
+## Achados
+
+- **Verificado no aparelho no ciclo:**
+  - o login por senha e pelo Google, e a sessão salva;
+  - o aviso de risco;
+  - a varredura no Diário e o gráfico;
+  - o fluxo de conta do Perfil: troca de nome, senha e e-mail, e exclusão. A reautenticação vai pelo provedor da sessão, e o bloqueio de tela do aparelho é pedido antes da exclusão e da troca de e-mail.
+- **O que ficou pendente** está em `docs/estado.md`, na seção "Bancada".

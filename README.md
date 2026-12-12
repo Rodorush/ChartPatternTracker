@@ -383,6 +383,8 @@ Coloque o arquivo `google-services.json` (baixado do console do Firebase) em:
 app/google-services.json
 ```
 
+O login com Google só funciona com o SHA-1 da chave de debug da máquina registrado no app Android do projeto Firebase. Registre-o antes de baixar o arquivo (`firebase apps:android:sha:create <app-id> <sha1>`, ou pelo console). Se o arquivo já foi baixado, baixe-o de novo depois do registro.
+
 ### 4. Implantar a Cloud Function
 
 Na pasta `functions/`:
