@@ -7,12 +7,11 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Detecta o padrão Harami Cross (variação do Harami altista em que a segunda vela é um doji).
- *
- * Regras implementadas:
- * 1. Primeira vela deve ser de baixa e com corpo relativamente grande em relação ao range total.
- * 2. Segunda vela precisa ser um doji (corpo <= 10% do range) totalmente contido no corpo da vela anterior.
- * 3. Quando as condições são satisfeitas, registra a dupla de velas como ocorrência.
+ * Harami Cross — reversão de alta (Nison, *Japanese Candlestick Charting Techniques*). Variante
+ * do Harami Bullish em que a segunda vela é um doji.
+ *   1. Vela anterior bearish com corpo dominante (corpo ≥ 60% do range total da vela).
+ *   2. Vela atual doji (corpo ≤ 10% do range) com a vela inteira, sombras incluídas, dentro do
+ *      corpo da anterior.
  */
 class HaramiCrossDetector : PatternDetector {
     override fun detect(candlesticks: List<Candlestick>): List<PatternOccurrence> {

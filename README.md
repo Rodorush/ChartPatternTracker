@@ -527,7 +527,7 @@ Os testes unitários ficam em `app/src/test/java/br/com/rodorush/chartpatterntra
 ./gradlew test
 ```
 
-Os testes usam JUnit 4. Os instrumentados ficam em `app/src/androidTest` e rodam no aparelho: o `CandlestickDaoTest` confere o cache de velas no SQLite, com o banco em memória; o `StepChecksRestorationTest`, as marcações dos passos da varredura depois da recriação da tela; e o `SearchFieldTest`, que o Enter não quebra a linha do campo de busca. Com o app instalado (`./gradlew installDebug`) e o aparelho no `adb`:
+Os testes usam JUnit 4. Os instrumentados ficam em `app/src/androidTest` e rodam no aparelho: o `CandlestickDaoTest` confere o cache de velas no SQLite, com o banco em memória; o `StepChecksRestorationTest`, as marcações dos passos da varredura depois da recriação da tela; o `SearchFieldTest`, que o Enter não quebra a linha do campo de busca; e o `ChartShortMonthsTest`, os nomes dos meses do eixo do gráfico nos três idiomas. Com o app instalado (`./gradlew installDebug`) e o aparelho no `adb`:
 
 ```bash
 ./gradlew assembleDebugAndroidTest

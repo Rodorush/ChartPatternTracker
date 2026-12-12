@@ -112,6 +112,20 @@
     <string name="dismiss_screening_stale">Cerrar aviso de datos guardados</string>
     <string name="retry_screening">Buscar de nuevo</string>
     <string name="chart_stale_data">No se pudo actualizar. Se muestran datos guardados, que pueden estar desactualizados.</string>
+    <string-array name="chart_short_months">
+        <item>ene</item>
+        <item>feb</item>
+        <item>mar</item>
+        <item>abr</item>
+        <item>may</item>
+        <item>jun</item>
+        <item>jul</item>
+        <item>ago</item>
+        <item>sept</item>
+        <item>oct</item>
+        <item>nov</item>
+        <item>dic</item>
+    </string-array>
     <string name="chart_error_no_candles">Sin velas en el período.</string>
     <string name="chart_error_not_in_plan">Tiempo gráfico no disponible para este activo.</string>
     <string name="chart_error_fetch_failed">No se pudieron obtener los datos del gráfico.</string>
