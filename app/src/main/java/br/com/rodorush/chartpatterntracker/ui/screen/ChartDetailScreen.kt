@@ -228,7 +228,11 @@ fun ChartDetailScreen(
                                 )
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
-                                addJavascriptInterface(WebAppInterface(this) { isChartInitialized = true }, "AndroidInterface")
+                                val shortMonths = ctx.resources.getStringArray(R.array.chart_short_months).toList()
+                                addJavascriptInterface(
+                                    WebAppInterface(this, shortMonths) { isChartInitialized = true },
+                                    "AndroidInterface"
+                                )
                                 webViewClient = object : WebViewClient() {
                                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                         val url = request.url.toString()
@@ -319,11 +323,22 @@ fun ChartDetailScreen(
     }
 }
 
+/**
+ * Ponte entre o `chart.html` e o app, exposta à página como `AndroidInterface`.
+ *
+ * @param shortMonths nomes curtos dos 12 meses no idioma do app, que o eixo de datas do gráfico
+ * usa; sem eles, a biblioteca escreve os meses em inglês.
+ */
 class WebAppInterface(
     private val webView: WebView,
+    private val shortMonths: List<String>,
     private val onChartInitialized: () -> Unit
 ) {
     private var isDestroyed by mutableStateOf(false)
+
+    /** Os [shortMonths] em JSON, lidos pela página antes de criar o gráfico. */
+    @JavascriptInterface
+    fun shortMonths(): String = JSONArray(shortMonths).toString()
 
     @JavascriptInterface
     fun chartInitialized() {
