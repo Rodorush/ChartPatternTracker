@@ -13,11 +13,22 @@ Retrato de 11/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C1, bancada e diagnóstico**, aberto (etiqueta `C1 Bancada`). O build fecha nesta máquina: `test` (340 testes) e `assembleDebug` passam com AGP 9.5.1 e Gradle 9.6.0, e os 14 testes instrumentados passam no aparelho. No `local.properties`, `BRAPI_TOKEN` e `WEB_CLIENT_ID` estão preenchidos: a Brapi responde 200 para WEGE3, e o `WEB_CLIENT_ID` é o client OAuth do tipo Web do `google-services.json`. O login com Google só funciona com o SHA-1 da chave de debug da máquina registrado no app Android do projeto Firebase (`firebase apps:android:sha:create`) e o `google-services.json` baixado depois disso; o desta máquina está registrado. O `FIREBASE_APP_CHECK_DEBUG_TOKEN` segue `REPLACE_ME`. Os testes rodam no aparelho físico, um Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo: ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta. Passaram no aparelho o login por senha e pelo Google, a sessão salva, o aviso de risco, a varredura no Diário, o gráfico e o fluxo de conta do Perfil: troca de nome, senha e e-mail e exclusão, com a reautenticação pelo provedor da sessão e, antes da exclusão e da troca de e-mail, o bloqueio de tela do aparelho. No aparelho sem bloqueio, as duas seguem sem ele; esse caminho tem teste de unidade e não passou no aparelho. O detalhe de cada verificação fica no PR e no cartão da entrega. A conta com senha e Google vinculados ainda não passou no aparelho; a escolha do provedor nesse caso tem testes de unidade. O que o plano do token da Brapi entrega depende do ativo (medido em 15/11/2026): PETR4 e VALE3 saem em `1h`, `1d` e `1wk`, e WEGE3 só em `1d`. Nos tempos recusados, a Brapi responde 400. Para o ativo sem negócios no período, responde 200 sem velas, como SMAC e BRAX em `1d` (medido em 27/11/2026). Alguns ETFs de renda fixa negociam, mas vêm com `open: null` em todos os itens: 10BK11, 3PRE11 e 5PRE11 no `1d`, e 10BK11 e 5PRE11 no `1wk`, enquanto o `1h` do 10BK11 vem completo (medido em 11/12/2026). Com o descarte, esses pares ficam sem velas. A tela de resultados avisa, em avisos separados, quais pares de ativo e tempo falharam e quais vieram sem velas. Os defeitos do percurso são cartões de 1 ou 2 pontos no quadro. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+Nenhum ciclo aberto. O C1, bancada e diagnóstico, está fechado. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+
+## Bancada
+
+- **Build:** `test` (340 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1 e Gradle 9.6.0, e os 14 testes instrumentados passam no aparelho.
+- **Chaves:** no `local.properties`, `BRAPI_TOKEN` e `WEB_CLIENT_ID` estão preenchidos, e o `WEB_CLIENT_ID` é o client OAuth do tipo Web do `google-services.json`. O `FIREBASE_APP_CHECK_DEBUG_TOKEN` segue `REPLACE_ME`. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase.
+- **Aparelho:** os testes rodam num Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo. Ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta.
+- **Pendente no aparelho:** a conta com senha e Google vinculados, e a exclusão e a troca de e-mail no aparelho sem bloqueio de tela. Os dois caminhos têm testes de unidade. O detalhe de cada verificação feita fica no PR e no cartão da entrega.
+- **Plano do token da Brapi:** o que ele entrega depende do ativo.
+  - PETR4 e VALE3 saem em `1h`, `1d` e `1wk`, e WEGE3 só em `1d` (medido em 15/11/2026). Nos tempos recusados, a Brapi responde 400.
+  - O ativo sem negócios no período vem com 200 e sem velas, como SMAC e BRAX em `1d` (medido em 27/11/2026).
+  - Alguns ETFs de renda fixa negociam, mas vêm com `open: null` em todos os itens: 10BK11, 3PRE11 e 5PRE11 no `1d`, e 10BK11 e 5PRE11 no `1wk`, enquanto o `1h` do 10BK11 vem completo (medido em 11/12/2026). Com o descarte, esses pares ficam sem velas.
 
 ## Próximo passo
 
-Fechar o C1: gravar o registro do ciclo em `docs/sprints/` e decidir o destino dos quatro cartões com a etiqueta `C1 Bancada` que estão no Backlog. Depois, abrir o C2. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Abrir o C2 (plataforma, API 36 e 16 KB): levar para `Ciclo atual` os cartões com a etiqueta `C2 Plataforma` e começar pela subida do `compileSdk` e do `targetSdk` para 36. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
