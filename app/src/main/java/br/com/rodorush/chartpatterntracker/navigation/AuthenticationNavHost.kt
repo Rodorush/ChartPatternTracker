@@ -1,7 +1,6 @@
 package br.com.rodorush.chartpatterntracker.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -47,15 +46,17 @@ fun AuthenticationNavHost(
                     onNavigateToForgotPassword = { navController.navigate(ROUTE_FORGOT_PASSWORD) }
                 )
             }
-            composable(ROUTE_REGISTER) {
+            composable(ROUTE_REGISTER) { entry ->
                 RegisterScreen(
                     onSignedIn = onSignedIn,
                     // A seta e o "Entrar" voltam ao login que abriu o cadastro: um navigate
-                    // empilharia outro, e o Voltar do sistema traria o cadastro de novo. O
-                    // dropUnlessResumed descarta o segundo toque de um toque duplo, que chegaria
-                    // com o login já no topo e cairia no navigate de reserva.
-                    onNavigateToLogin = dropUnlessResumed {
-                        if (!navController.popBackStack(ROUTE_LOGIN, inclusive = false)) {
+                    // empilharia outro, e o Voltar do sistema traria o cadastro de novo. O cadastro
+                    // fora do topo descarta o segundo toque de um toque duplo, que chegaria com o
+                    // login já no topo e cairia no navigate de reserva.
+                    onNavigateToLogin = {
+                        if (navController.currentBackStackEntry?.id == entry.id &&
+                            !navController.popBackStack(ROUTE_LOGIN, inclusive = false)
+                        ) {
                             navController.navigate(ROUTE_LOGIN)
                         }
                     },
@@ -66,10 +67,9 @@ fun AuthenticationNavHost(
                     }
                 )
             }
-            composable(ROUTE_FORGOT_PASSWORD) {
+            composable(ROUTE_FORGOT_PASSWORD) { entry ->
                 ForgotPasswordScreen(
-                    // Toque duplo no voltar: o segundo desempilharia também o login.
-                    onNavigateBack = dropUnlessResumed { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStackFrom(entry) }
                 )
             }
             composable(ROUTE_VERIFY_EMAIL) {
