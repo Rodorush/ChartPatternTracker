@@ -59,19 +59,28 @@ import kotlinx.coroutines.tasks.await
 
 private const val TAG = "AuthenticationComponents"
 
+/**
+ * Campo de e-mail ou senha das telas de autenticação.
+ *
+ * @param errorText texto do erro do campo, mostrado embaixo dele e com o campo marcado; `null`
+ * quando não há erro.
+ */
 @Composable
 fun SignInInputField(
     label: String,
     placeholder: String,
     value: String,
     onValueChange: (String) -> Unit,
-    isPassword: Boolean = false
+    isPassword: Boolean = false,
+    errorText: String? = null
 ) {
     TextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         placeholder = { Text(placeholder) },
+        isError = errorText != null,
+        supportingText = errorText?.let { { Text(it) } },
         singleLine = true,
         visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(

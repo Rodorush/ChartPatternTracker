@@ -30,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.rodorush.chartpatterntracker.R
 import br.com.rodorush.chartpatterntracker.model.TimeframeItem
+import br.com.rodorush.chartpatterntracker.ui.component.SearchField
 import br.com.rodorush.chartpatterntracker.ui.theme.ChartPatternTrackerTheme
 import br.com.rodorush.chartpatterntracker.viewmodel.ScreeningViewModel
 import br.com.rodorush.customlogs.Log
@@ -78,9 +78,10 @@ fun SelectTimeframesScreen(
     var searchText by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val filteredIndices = remember(searchText, timeframes, context) {
+        val query = searchText.trim()
         timeframes.mapIndexedNotNull { index, timeframe ->
             val name = context.getString(timeframe.nameRes)
-            if (name.contains(searchText, ignoreCase = true) || timeframe.value.contains(searchText, ignoreCase = true)) {
+            if (name.contains(query, ignoreCase = true) || timeframe.value.contains(query, ignoreCase = true)) {
                 index
             } else {
                 null
@@ -119,17 +120,11 @@ fun SelectTimeframesScreen(
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        TextField(
+                        SearchField(
                             value = searchText,
                             onValueChange = { searchText = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(R.string.search_timeframes)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = stringResource(R.string.search)
-                                )
-                            }
+                            placeholder = stringResource(R.string.search_timeframes),
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }

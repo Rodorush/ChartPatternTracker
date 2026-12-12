@@ -2,6 +2,7 @@ package br.com.rodorush.chartpatterntracker.ui.screen.authentication
 
 import android.util.Patterns
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,12 +57,9 @@ fun LoginScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-    val isButtonEnabled = remember { mutableStateOf(false) }
-    LaunchedEffect(email, password) {
-        isButtonEnabled.value = email.isNotBlank() &&
-                Patterns.EMAIL_ADDRESS.matcher(email).matches() &&
-                password.isNotBlank()
-    }
+    // Os erros só aparecem depois do primeiro toque em ENTRAR, e daí em diante seguem cada tecla.
+    var showErrors by remember { mutableStateOf(false) }
+    val fieldErrors = loginFieldErrors(email, password)
 
     // Fluxo de Google Sign-In encapsulado (ver rememberGoogleSignInLauncher); a navegação
     // pós-sucesso é o onSignedIn, de quem hospeda a tela. Mesma ação reaproveitada no RegisterScreen.
@@ -102,7 +99,8 @@ fun LoginScreen(
             label = "Email",
             placeholder = stringResource(R.string.email_example),
             value = email,
-            onValueChange = { email = it }
+            onValueChange = { email = it },
+            errorText = fieldErrors.email?.takeIf { showErrors }?.let { stringResource(it) }
         )
 
         Spacer(modifier = Modifier.padding(8.dp))
@@ -113,7 +111,8 @@ fun LoginScreen(
             placeholder = "********",
             value = password,
             onValueChange = { password = it },
-            isPassword = true
+            isPassword = true,
+            errorText = fieldErrors.password?.takeIf { showErrors }?.let { stringResource(it) }
         )
 
         TextButton(
@@ -127,25 +126,28 @@ fun LoginScreen(
 
         Button(
             onClick = {
-                authProvider.signInWithEmailAndPassword(email, password) { success, error ->
-                    if (success) {
-                        if (authProvider.isEmailVerified()) {
-                            onSignedIn()
+                if (!fieldErrors.isValid) {
+                    showErrors = true
+                } else {
+                    authProvider.signInWithEmailAndPassword(email.trim(), password) { success, error ->
+                        if (success) {
+                            if (authProvider.isEmailVerified()) {
+                                onSignedIn()
+                            } else {
+                                onNavigateToVerifyEmail()
+                            }
                         } else {
-                            onNavigateToVerifyEmail()
+                            val errorMessage = context.getString(
+                                authErrorMessage(error, fallback = R.string.login_error)
+                            )
+                            Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
                         }
-                    } else {
-                        val errorMessage = context.getString(
-                            authErrorMessage(error, fallback = R.string.login_error)
-                        )
-                        Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
                     }
                 }
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
-            enabled = isButtonEnabled.value
+                .height(50.dp)
         ) {
             Text(text = stringResource(R.string.sign_in))
         }
@@ -191,6 +193,36 @@ fun LoginScreen(
         }
     }
 }
+
+/** Texto do erro de cada campo do login, ou `null` quando o campo está certo. */
+internal data class LoginFieldErrors(
+    @StringRes val email: Int?,
+    @StringRes val password: Int?
+) {
+    val isValid: Boolean get() = email == null && password == null
+}
+
+/**
+ * Confere os campos do login antes de chamar o Firebase, para o toque em ENTRAR com campo vazio
+ * ou e-mail mal formado dizer o que falta em vez de não fazer nada. O e-mail é conferido sem os
+ * espaços das pontas, que o teclado deixa depois de uma sugestão; quem chama o Firebase também
+ * deve mandá-lo assim.
+ *
+ * @param isEmailFormat diz se o texto tem formato de e-mail; o teste de unidade passa o seu,
+ * porque o [Patterns.EMAIL_ADDRESS] não roda fora do Android.
+ */
+internal fun loginFieldErrors(
+    email: String,
+    password: String,
+    isEmailFormat: (String) -> Boolean = { Patterns.EMAIL_ADDRESS.matcher(it).matches() }
+): LoginFieldErrors = LoginFieldErrors(
+    email = when {
+        email.isBlank() -> R.string.login_email_required
+        !isEmailFormat(email.trim()) -> R.string.login_email_invalid
+        else -> null
+    },
+    password = if (password.isBlank()) R.string.login_password_required else null
+)
 
 @Preview(showBackground = true)
 @Composable

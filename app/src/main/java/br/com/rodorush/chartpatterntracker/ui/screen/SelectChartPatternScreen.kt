@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.rodorush.chartpatterntracker.R
 import br.com.rodorush.chartpatterntracker.model.PatternItem
+import br.com.rodorush.chartpatterntracker.ui.component.SearchField
 import br.com.rodorush.chartpatterntracker.ui.theme.ChartPatternTrackerTheme
 import br.com.rodorush.chartpatterntracker.util.LocalPatternProvider
 import br.com.rodorush.chartpatterntracker.util.loadImageUrlFromStorage
@@ -97,8 +96,9 @@ fun SelectChartPatternScreen(
     }
     var searchText by rememberSaveable { mutableStateOf("") }
     val filteredIndices = remember(searchText, patterns) {
+        val query = searchText.trim()
         patterns.mapIndexedNotNull { index, pattern ->
-            if (pattern.getLocalized("name").contains(searchText, ignoreCase = true)) index else null
+            if (pattern.getLocalized("name").contains(query, ignoreCase = true)) index else null
         }
     }
     val allChecked by viewModel.allPatternsChecked.collectAsState()
@@ -132,17 +132,11 @@ fun SelectChartPatternScreen(
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        TextField(
+                        SearchField(
                             value = searchText,
                             onValueChange = { searchText = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(R.string.search_patterns)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = stringResource(R.string.search)
-                                )
-                            }
+                            placeholder = stringResource(R.string.search_patterns),
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
