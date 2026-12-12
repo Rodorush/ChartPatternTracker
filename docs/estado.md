@@ -13,7 +13,7 @@ Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revisão das mudanças do Android 16, o teste em tablet e a compatibilidade com 16 KB. O critério de fechamento do cartão do ciclo pede emulador API 36, tablet e emulador 16 KB, que esta bancada não tem: o substituto se decide ao chegar nos cartões do tablet e do 16 KB. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revisão das mudanças do Android 16, o teste em tablet e a compatibilidade com 16 KB. Com o `targetSdk 36`, o Android 16 ignora o `portrait` do manifesto em telas a partir de 600dp de largura mínima, e o app gira em tablet e dobrável: quem cobre isso é o cartão do tablet (5LtEQMNZ), antes de qualquer publicação. O critério de fechamento do cartão do ciclo pede emulador API 36, tablet e emulador 16 KB, que esta bancada não tem: o substituto se decide ao chegar nos cartões do tablet e do 16 KB. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
@@ -28,7 +28,7 @@ C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revis�
 
 ## Próximo passo
 
-Revisar as mudanças do Android 16 (MJKt2Ciu): conferir os insets e o Voltar em todas as telas, agora que a volta preditiva vale por padrão. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Revisar as mudanças do Android 16 (MJKt2Ciu): conferir os insets e o Voltar em todas as telas, com a volta preditiva valendo por padrão. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
