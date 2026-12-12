@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,9 +41,12 @@ fun DisclaimerScreen(
     onDecline: () -> Unit = {},
     onNavigateBack: () -> Unit = {}
 ) {
+    // Sem Scaffold, a tela aplica os insets ela mesma: com o edge-to-edge, o app desenha sob as
+    // barras do sistema. Os insets vêm antes da rolagem, para o texto rolar dentro da área segura.
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
