@@ -1,10 +1,10 @@
 # Estado do projeto
 
-Retrato de 11/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
+Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
 
 ## No ar
 
-- **App:** fora da Play Store. O código está em `versionName 1.0.0` (`versionCode 100`), com `targetSdk 35`, que a Play recusa, porque a exigência atual é 36.
+- **App:** fora da Play Store. O código está em `versionName 1.0.0` (`versionCode 100`), com `compileSdk` e `targetSdk` 36, o nível que a Play exige.
 - **Site:** Política de Privacidade e Termos de Uso em `https://chartpatterntracker.web.app` (`/privacy`, `/terms` e âncora `#data-deletion`).
 - **Backend:** projeto Firebase `chartpatterntracker`, no plano Blaze.
   - **Cloud Function:** a `updateCandlesticks` (callable, 2ª geração, `nodejs22`, `us-central1`) roda o código de `functions/`. Só atende usuário logado, valida os parâmetros da chamada, roda com no máximo 5 instâncias, limita cada usuário a 300 chamadas por dia e não grava o token da Brapi no log. O item da Brapi sem data ou sem um dos quatro preços não é vela: a função não o grava nem o devolve, e a Brapi direta, no app, também o descarta. A recusa da Brapi por plano volta ao app como `failed-precondition`, e o app a trata como falha esperada do par, fora do Crashlytics. Até ser fechado, o app não chama mais a função para o par recusado, para não gastar cota. Também não a chama para o par que já tem a vela do último pregão, lida depois do último fechamento (19:00 do pregão): fim de semana, feriado e o horário antes da abertura da B3 não pedem vela nova. Para o par que a função acabou de devolver sem velas, o app também não chama a função até o próximo fechamento, nem consulta a Brapi direta. Durante o pregão, o par lido há menos que o intervalo de releitura também não volta à função; o intervalo e o custo dele na cota estão no README, em [Estratégia de cache em camadas](../README.md#estratégia-de-cache-em-camadas). A série lida com o pregão aberto é buscada mais uma vez depois do fechamento, e a vela fechada substitui a parcial no Room, venha a releitura da função ou do Firestore. Para isso, a função grava em cada vela o `fetchedAt`, o instante da consulta à Brapi. A resposta substitui no Firestore e no Room o trecho da série que cobre, e a vela que a Brapi deixou de devolver sai das duas camadas, como a vela transitória do fim do intradiário (horário da última cotação, quatro preços iguais, volume 0).
@@ -13,11 +13,11 @@ Retrato de 11/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-Nenhum ciclo aberto. O C1, bancada e diagnóstico, está fechado. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revisão das mudanças do Android 16, o teste em tablet e a compatibilidade com 16 KB. Com o `targetSdk 36`, o Android 16 ignora o `portrait` do manifesto em telas a partir de 600dp de largura mínima, e o app gira em tablet e dobrável: quem cobre isso é o cartão do tablet (5LtEQMNZ), antes de qualquer publicação. O critério de fechamento do cartão do ciclo pede emulador API 36, tablet e emulador 16 KB, que esta bancada não tem: o substituto se decide ao chegar nos cartões do tablet e do 16 KB. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
-- **Build:** `test` (340 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1 e Gradle 9.6.0, e os 14 testes instrumentados passam no aparelho.
+- **Build:** `test` (340 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 14 testes instrumentados passam no aparelho.
 - **Chaves:** no `local.properties`, `BRAPI_TOKEN` e `WEB_CLIENT_ID` estão preenchidos, e o `WEB_CLIENT_ID` é o client OAuth do tipo Web do `google-services.json`. O `FIREBASE_APP_CHECK_DEBUG_TOKEN` segue `REPLACE_ME`. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase.
 - **Aparelho:** os testes rodam num Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo. Ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta.
 - **Pendente no aparelho:** a conta com senha e Google vinculados, e a exclusão e a troca de e-mail no aparelho sem bloqueio de tela. Os dois caminhos têm testes de unidade. O detalhe de cada verificação feita fica no PR e no cartão da entrega.
@@ -28,7 +28,7 @@ Nenhum ciclo aberto. O C1, bancada e diagnóstico, está fechado. Os registros d
 
 ## Próximo passo
 
-Abrir o C2 (plataforma, API 36 e 16 KB): levar para `Ciclo atual` os cartões com a etiqueta `C2 Plataforma` e começar pela subida do `compileSdk` e do `targetSdk` para 36. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Revisar as mudanças do Android 16 (MJKt2Ciu): conferir os insets e o Voltar em todas as telas, com a volta preditiva valendo por padrão. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
@@ -41,6 +41,5 @@ O repositório é público no GitHub, sob Apache-2.0, com `CONTRIBUTING.md`, `SE
 
 O caminho tem 9 ciclos, de C0 a C8, cada um com seu cartão na lista `Ciclos` do quadro. Os bloqueios mais graves:
 
-- `targetSdk 35`, recusado pela Play.
 - Cartões do C3 (backend seguro), no quadro.
 - Conta pessoal na Play: o teste fechado exige 12 testadores por 14 dias seguidos.

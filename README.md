@@ -291,7 +291,7 @@ A lista de padrões da seleção, a Descrição do Padrão e o nome do padrão n
 |------------|--------|-----|
 | Kotlin | 2.2.10 | Linguagem |
 | Android Gradle Plugin | 9.5.1 | Build |
-| compileSdk / targetSdk / minSdk | 35 / 35 / 28 | Plataforma Android |
+| compileSdk / targetSdk / minSdk | 36 / 36 / 28 | Plataforma Android |
 | JVM Target | 1.8 | Bytecode |
 | KSP | 2.3.6 | Processamento de anotações |
 
@@ -343,7 +343,7 @@ A lista de padrões da seleção, a Descrição do Padrão e o nome do padrão n
 
 - **JetBrains Runtime 21** para o daemon do Gradle, exigido por `gradle/gradle-daemon-jvm.properties`. O bytecode do app continua em 1.8.
 - **Android Studio 2026.2** ou superior, compatível com AGP 9.5.
-- **Android SDK** com plataforma 35 instalada.
+- **Android SDK** com plataforma 36 instalada.
 - **Conta Firebase** com projeto configurado:
   - Authentication (e-mail/senha + Google).
   - Cloud Firestore.

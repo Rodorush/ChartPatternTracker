@@ -11,12 +11,12 @@ plugins {
 
 android {
     namespace = "br.com.rodorush.chartpatterntracker"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "br.com.rodorush.chartpatterntracker"
         minSdk = 28
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 100
         versionName = "1.0.0"
 
