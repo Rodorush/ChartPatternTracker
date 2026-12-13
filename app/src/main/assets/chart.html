@@ -59,6 +59,8 @@
     let pointerDown = false;
     let wheelUntil = 0;
     let programmaticChange = false;
+    // Faixa reposta pelo app, mantida até o usuário mexer (ver restoreViewport).
+    let restoredRange = null;
 
     // Nomes curtos dos meses no idioma do app, para o eixo de datas (formato MMM). Sem eles, a
     // biblioteca escreve os meses em inglês. Só vale uma lista de 12 textos.
@@ -391,7 +393,9 @@
     function restoreViewport(viewport) {
         if (viewportRestoreDone) return;
         viewportRestoreDone = true;
-        if (applyXRange(viewport)) userMovedViewport = true;
+        if (!applyXRange(viewport)) return;
+        userMovedViewport = true;
+        restoredRange = { xStart: viewport.xStart, xEnd: viewport.xEnd };
     }
 
     function attachScaleListeners() {
@@ -404,11 +408,21 @@
                     // reposição) também não, mesmo com o dedo na tela.
                     if ((pointerDown || performance.now() < wheelUntil) && !programmaticChange) {
                         userMovedViewport = true;
+                        restoredRange = null;
                     }
                     repositionPatternRectangles();
                     reportViewport();
                 });
                 chart.scale.yChanged.subscribe(() => repositionPatternRectangles());
+                // O eixo de preços ganha largura depois da primeira carga, e a biblioteca mantém a
+                // largura das velas: o fim da faixa reposta encolheria um pouco a cada giro. Até o
+                // usuário mexer, a mudança de limites devolve a faixa reposta.
+                if (chart.canvasBoundsContainer && chart.canvasBoundsContainer.observeAnyBoundsChanged) {
+                    chart.canvasBoundsContainer.observeAnyBoundsChanged().subscribe(() => {
+                        if (!restoredRange) return;
+                        requestAnimationFrame(() => { if (restoredRange) applyXRange(restoredRange); });
+                    });
+                }
                 const opts = { passive: true, capture: true };
                 const el = document.getElementById('chart');
                 ['pointerdown', 'touchstart'].forEach(type =>
@@ -462,7 +476,9 @@
             }
             // Depois do setData, que devolve o eixo X ao enquadramento padrão.
             if (keptAnchor) {
-                applyXRange(rangeFromAnchor(keptAnchor, finalData));
+                const range = rangeFromAnchor(keptAnchor, finalData);
+                applyXRange(range);
+                if (restoredRange) restoredRange = range;
             } else {
                 restoreViewport(!Array.isArray(parsed) ? parsed.viewport : null);
             }
