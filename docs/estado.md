@@ -21,7 +21,7 @@ C3, backend seguro, com 8 cartões, nesta ordem:
 4. Recusa por cota e recusa por plano sem perder as velas do Room e do Firestore (6fYf5ieF e 8HTOsIM3). Vêm antes do item 5: hoje, na recusa, o app só preserva as velas porque cai para a Brapi direta.
 5. Brapi só pelo servidor (w4ZUHSfs). O app ainda chama a Brapi direto no fallback de velas (`data/BrapiDataSource.kt`) e na lista de ativos (`util/provider/BrapiAssetsProvider.kt`).
 6. Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS).
-7. App Check de debug só no build de debug (UnKPJLek), que não depende dos demais.
+7. Ajuste do App Check por tipo de build (UnKPJLek), que não depende dos demais.
 
 Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
