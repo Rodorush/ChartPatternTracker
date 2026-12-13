@@ -102,10 +102,11 @@ class ScreenStateRestorationTest {
         campo(R.string.forgot_password_email_label).assert(hasText("giro@exemplo.com"))
     }
 
-    private fun perfil(tester: StateRestorationTester) = tester.setContent {
-        AuthProviderWrapper(
-            authProvider = MockAuthProvider(email = "giro@exemplo.com", displayName = "Giro")
-        ) {
+    private fun perfil(
+        tester: StateRestorationTester,
+        authProvider: MockAuthProvider = MockAuthProvider(email = "giro@exemplo.com", displayName = "Giro")
+    ) = tester.setContent {
+        AuthProviderWrapper(authProvider = authProvider) {
             ProfileScreen(onNavigateBack = {})
         }
     }
@@ -132,5 +133,30 @@ class ScreenStateRestorationTest {
         tester.emulateSavedInstanceStateRestore()
 
         campo(R.string.new_password).assertVazio()
+    }
+
+    @Test
+    fun perfilVoltaATrocaDaSenhaQuandoAReautenticacaoPerdeASenhaNova() {
+        val tester = StateRestorationTester(rule)
+        perfil(
+            tester,
+            MockAuthProvider(
+                email = "giro@exemplo.com",
+                displayName = "Giro",
+                updatePasswordRequiresRecentLogin = true
+            )
+        )
+        campo(R.string.change_password_title).performClick()
+        campo(R.string.reauth_password_prompt).performTextInput("atual1")
+        campo(R.string.new_password).performTextInput("segredo1")
+        campo(R.string.confirm_new_password).performTextInput("segredo1")
+        campo(R.string.save).performClick()
+        campo(R.string.reauth_required).assertExists()
+
+        tester.emulateSavedInstanceStateRestore()
+
+        campo(R.string.reauth_required).assertDoesNotExist()
+        campo(R.string.new_password).assertVazio()
+        campo(R.string.confirm_new_password).assertVazio()
     }
 }
