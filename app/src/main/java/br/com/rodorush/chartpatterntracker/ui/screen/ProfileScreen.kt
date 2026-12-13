@@ -106,13 +106,16 @@ fun ProfileScreen(
     val resetStatus by authViewModel.resetPasswordStatus.collectAsState()
     val cooldown by authViewModel.resendCooldownSeconds.collectAsState()
 
-    var showNameDialog by remember { mutableStateOf(false) }
-    var showPasswordDialog by remember { mutableStateOf(false) }
-    var showEmailDialog by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showReauthDialog by remember { mutableStateOf(false) }
+    // Diálogos abertos e nome digitado ficam no estado salvo da Activity, que o giro em tela grande
+    // recria. As senhas não: o diálogo volta aberto, com os campos de senha vazios, e a
+    // reautenticação da troca de senha volta à própria troca (ver o efeito depois do passwordStatus).
+    var showNameDialog by rememberSaveable { mutableStateOf(false) }
+    var showPasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var showEmailDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showReauthDialog by rememberSaveable { mutableStateOf(false) }
 
-    var nameInput by remember { mutableStateOf(displayName.orEmpty()) }
+    var nameInput by rememberSaveable { mutableStateOf(displayName.orEmpty()) }
     var currentPassword by remember { mutableStateOf("") }
     // Sem rememberSaveable, para a senha não ir ao estado salvo da Activity. A troca de senha não
     // passa pelo seletor do Google (ver openReauthDialog), então nada a retoma depois dele.
@@ -373,6 +376,18 @@ fun ProfileScreen(
                 authViewModel.resetUpdatePasswordStatus()
             }
             else -> Unit
+        }
+    }
+
+    // A nova senha fica fora do estado salvo. Com a Activity recriada durante a reautenticação da
+    // troca de senha, o diálogo voltaria sem senha nova para enviar: volta ao diálogo da troca,
+    // com os campos vazios.
+    LaunchedEffect(showReauthDialog, pendingReauthOp) {
+        if (showReauthDialog && pendingReauthOp == ReauthOp.PASSWORD && newPassword.isEmpty()) {
+            showReauthDialog = false
+            reauthPassword = ""
+            cancelPendingOp()
+            showPasswordDialog = true
         }
     }
 

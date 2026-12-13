@@ -23,13 +23,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.annotation.StringRes
 import androidx.compose.ui.Alignment
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import br.com.rodorush.chartpatterntracker.util.LocalPatternProvider
 import br.com.rodorush.customlogs.Log
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -82,6 +82,9 @@ fun ChartDetailScreen(
     val isStale by viewModel.isStale.collectAsState()
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isChartInitialized by remember { mutableStateOf(false) }
+    // Zoom e arrasto do usuário: o giro em tela grande recria a Activity e o WebView, e o gráfico
+    // novo reabre no mesmo trecho.
+    val viewport = rememberSaveable(saver = ChartViewport.Saver) { ChartViewport() }
     val coroutineScope = rememberCoroutineScope()
     val patternProvider = LocalPatternProvider.current
     var patternName by remember { mutableStateOf<String?>(null) }
@@ -148,7 +151,7 @@ fun ChartDetailScreen(
                     }
                 }
 
-                val jsonData = candlestickData.toChartPayload(highlightRanges)
+                val jsonData = candlestickData.toChartPayload(highlightRanges, viewport.range)
                 Log.d(TAG, "Updating chart with ${candlestickData.size} candles and ${highlightRanges.size} highlights")
                 coroutineScope.launch {
                     delay(50)
@@ -230,7 +233,12 @@ fun ChartDetailScreen(
                                 settings.domStorageEnabled = true
                                 val shortMonths = ctx.resources.getStringArray(R.array.chart_short_months).toList()
                                 addJavascriptInterface(
-                                    WebAppInterface(this, shortMonths) { isChartInitialized = true },
+                                    WebAppInterface(
+                                        webView = this,
+                                        shortMonths = shortMonths,
+                                        onViewportChanged = viewport::update,
+                                        onChartInitialized = { isChartInitialized = true }
+                                    ),
                                     "AndroidInterface"
                                 )
                                 webViewClient = object : WebViewClient() {
@@ -273,6 +281,15 @@ fun ChartDetailScreen(
                                 Log.d(TAG, "WebView created and loading chart.html")
                             }
                         },
+                        // O WebView sai da composição de vez ao voltar e no giro, com a Activity
+                        // recriada. Sem o destroy, ele segue vivo, com a página e a ponte do
+                        // JavaScript.
+                        onRelease = { webView ->
+                            Log.d(TAG, "Liberando o WebView do gráfico")
+                            webView.stopLoading()
+                            webView.removeJavascriptInterface("AndroidInterface")
+                            webView.destroy()
+                        },
                         update = { /* Evitar recarga */ }
                     )
 
@@ -294,33 +311,6 @@ fun ChartDetailScreen(
             }
         }
     )
-
-    DisposableEffect(Unit) {
-        onDispose {
-            webViewRef?.let { webView ->
-                coroutineScope.launch(Dispatchers.Main) {
-                    try {
-                        Log.d(TAG, "Starting WebView cleanup")
-                        webView.stopLoading()
-                        webView.pauseTimers()
-                        webView.onPause()
-                        webView.removeJavascriptInterface("AndroidInterface")
-                        webView.clearCache(true)
-                        webView.clearHistory()
-                        webView.removeAllViews()
-                        Log.d(TAG, "WebView cleanup completed, delaying destroy")
-                        delay(100)
-                        webView.destroy()
-                        Log.d(TAG, "WebView destroyed successfully")
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error during WebView cleanup: $e")
-                    } finally {
-                        webViewRef = null
-                    }
-                }
-            }
-        }
-    }
 }
 
 /**
@@ -328,10 +318,13 @@ fun ChartDetailScreen(
  *
  * @param shortMonths nomes curtos dos 12 meses no idioma do app, que o eixo de datas do gráfico
  * usa; sem eles, a biblioteca escreve os meses em inglês.
+ * @param onViewportChanged recebe o enquadramento horizontal (`xStart`, `xEnd`, em unidades de vela
+ * da DXCharts) depois que o usuário mexe no gráfico. Chamado fora da thread principal.
  */
 class WebAppInterface(
     private val webView: WebView,
     private val shortMonths: List<String>,
+    private val onViewportChanged: (Double, Double) -> Unit,
     private val onChartInitialized: () -> Unit
 ) {
     private var isDestroyed by mutableStateOf(false)
@@ -339,6 +332,10 @@ class WebAppInterface(
     /** Os [shortMonths] em JSON, lidos pela página antes de criar o gráfico. */
     @JavascriptInterface
     fun shortMonths(): String = JSONArray(shortMonths).toString()
+
+    /** Enquadramento que o usuário deu ao gráfico com zoom ou arrasto. */
+    @JavascriptInterface
+    fun viewportChanged(xStart: Double, xEnd: Double) = onViewportChanged(xStart, xEnd)
 
     @JavascriptInterface
     fun chartInitialized() {
@@ -379,7 +376,50 @@ class WebAppInterface(
     }
 }
 
-fun List<Candlestick>.toChartPayload(highlights: List<Map<String, Any?>> = emptyList()): String {
+/**
+ * Enquadramento horizontal que o usuário deu ao gráfico com zoom ou arrasto, em unidades de vela da
+ * DXCharts (`xStart`..`xEnd`). Fica no estado salvo da tela ([Saver]), para o gráfico recriado pelo
+ * giro reabrir no mesmo trecho. Sem zoom nem arrasto, fica vazio, e o gráfico abre no enquadramento
+ * padrão da largura da tela.
+ *
+ * A página o atualiza pela ponte do JavaScript, fora da thread principal.
+ */
+internal class ChartViewport(initial: DoubleArray? = null) {
+
+    /** `[xStart, xEnd]`, ou `null` enquanto o usuário não mexeu no gráfico. */
+    @Volatile
+    var range: DoubleArray? = null
+        private set
+
+    init {
+        if (initial != null && initial.size == 2) update(initial[0], initial[1])
+    }
+
+    /** Guarda o enquadramento informado pela página. Faixa vazia, invertida ou não finita é ignorada. */
+    fun update(xStart: Double, xEnd: Double) {
+        if (xStart.isFinite() && xEnd.isFinite() && xEnd > xStart) {
+            range = doubleArrayOf(xStart, xEnd)
+        }
+    }
+
+    companion object {
+        val Saver: Saver<ChartViewport, DoubleArray> = Saver(
+            save = { it.range },
+            restore = { ChartViewport(it) }
+        )
+    }
+}
+
+/**
+ * Monta o JSON que o `updateChart` do `chart.html` recebe, já escapado para ir entre aspas simples.
+ *
+ * @param viewport `[xStart, xEnd]` a repor na primeira carga de um WebView novo, como o recriado
+ * pelo giro; `null` deixa o gráfico no enquadramento padrão.
+ */
+fun List<Candlestick>.toChartPayload(
+    highlights: List<Map<String, Any?>> = emptyList(),
+    viewport: DoubleArray? = null
+): String {
     val candlesArray = JSONArray()
     for (item in this) {
         val jsonObject = JSONObject().apply {
@@ -412,6 +452,12 @@ fun List<Candlestick>.toChartPayload(highlights: List<Map<String, Any?>> = empty
                 highlightsArray.put(hObj)
             }
             put("highlights", highlightsArray)
+        }
+        if (viewport != null && viewport.size == 2) {
+            put("viewport", JSONObject().apply {
+                put("xStart", viewport[0])
+                put("xEnd", viewport[1])
+            })
         }
     }
     // Escape quotes to safely pass as a single-quoted JS string literal

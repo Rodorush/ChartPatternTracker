@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,9 +56,11 @@ fun SettingsScreen(
     val viewModel: ChartViewModel = koinViewModel()
     val currentSource by viewModel.currentSource.collectAsState()
     val displayMode by viewModel.patternDisplayMode.collectAsState()
+    // A chave é segredo do usuário, como a senha: fora do estado salvo da Activity, volta vazia
+    // depois do giro em tela grande.
     var apiKeyInput by remember { mutableStateOf("") }
     var selectedSource by remember { mutableStateOf(currentSource.javaClass.simpleName.removeSuffix("DataSource")) }
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
     // Sem Scaffold, a tela aplica os insets ela mesma: com o edge-to-edge, o app desenha sob as

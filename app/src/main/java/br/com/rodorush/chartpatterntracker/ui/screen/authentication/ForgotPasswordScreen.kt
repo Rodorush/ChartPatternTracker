@@ -22,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +49,8 @@ fun ForgotPasswordScreen(
     val authProvider = LocalAuthProvider.current
     val context = LocalContext.current
 
-    var email by remember { mutableStateOf("") }
+    // No estado salvo da Activity, que o giro em tela grande recria.
+    var email by rememberSaveable { mutableStateOf("") }
     val cooldown by viewModel.resendCooldownSeconds.collectAsState()
     val status by viewModel.resetPasswordStatus.collectAsState()
 
