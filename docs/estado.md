@@ -13,7 +13,7 @@ Retrato de 13/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revisão das mudanças do Android 16, o teste em tablet e a compatibilidade com 16 KB. Com o `targetSdk 36`, o Android 16 ignora o `portrait` do manifesto em telas a partir de 600dp de largura mínima, e o app gira em tablet e dobrável. Cada giro recria a Activity, e as telas guardam o que o usuário digitou ou abriu, menos senha e chave de API. O critério de fechamento do cartão do ciclo pede emulador API 36, tablet e emulador 16 KB, que esta bancada não tem. O tablet é o próprio aparelho com a densidade forçada (`adb shell wm density 280`, largura mínima de 617dp). Nenhum aparelho da bancada roda com página de 16 KB, e por isso os 16 KB são conferidos no pacote gerado. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+Nenhum ciclo aberto. O C2, plataforma, API 36 e 16 KB, está fechado, com o registro em [`docs/sprints/ciclo-2.md`](sprints/ciclo-2.md). Com o `targetSdk 36`, o Android 16 ignora o `portrait` do manifesto em telas a partir de 600dp de largura mínima, e o app gira em tablet e dobrável. Cada giro recria a Activity, e as telas guardam o que o usuário digitou ou abriu, menos senha e chave de API. A bancada não tem emulador. O tablet é o próprio aparelho com a densidade forçada (`adb shell wm density 280`, largura mínima de 617dp). Nenhum aparelho da bancada roda com página de 16 KB, e por isso os 16 KB são conferidos no pacote gerado. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
@@ -28,7 +28,7 @@ C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revis�
 
 ## Próximo passo
 
-Fechar o C2 com o OK do cartão de 16 KB (S6AHqx6M), que é o último do ciclo, e então começar o C3 (backend seguro). Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Abrir o C3 (backend seguro): levar para `Ciclo atual` os cartões com a etiqueta `C3 Backend`. Ao abrir, conferir o que ainda vale em "Versionar o projeto de functions" e em "Migrar a função para 2ª geração com Secret Manager", porque a função já roda em 2ª geração com o código de `functions/`. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
