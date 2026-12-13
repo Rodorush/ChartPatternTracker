@@ -1,6 +1,12 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {DAILY_CALL_LIMIT, utcDay, consumeQuota} = require("../rateLimit");
+const {
+  DAILY_CALL_LIMIT,
+  DAILY_REFUND_LIMIT,
+  utcDay,
+  consumeQuota,
+  refundQuota,
+} = require("../rateLimit");
 
 const NOW = new Date("2026-11-15T13:45:00Z");
 const NEXT_MIDNIGHT = new Date("2026-11-16T00:00:00Z");
@@ -57,4 +63,79 @@ test("sem limite explícito, vale a cota padrão", () => {
   assert.equal(consumeQuota(atLimit, NOW).allowed, false);
   const belowLimit = {day: "2026-11-15", count: DAILY_CALL_LIMIT - 1};
   assert.equal(consumeQuota(belowLimit, NOW).allowed, true);
+});
+
+test("devolução no mesmo dia desconta 1 e soma uma devolução", () => {
+  const reserved = consumeQuota({day: "2026-11-15", count: 4}, NOW, 10).next;
+  assert.deepEqual(refundQuota(reserved, "2026-11-15"), {
+    day: "2026-11-15",
+    count: 4,
+    refunded: 1,
+    expireAt: NEXT_MIDNIGHT,
+  });
+});
+
+test("a reserva seguinte mantém as devoluções do dia", () => {
+  const state = {day: "2026-11-15", count: 4, refunded: 2};
+  assert.deepEqual(consumeQuota(state, NOW, 10).next, {
+    day: "2026-11-15",
+    count: 5,
+    refunded: 2,
+    expireAt: NEXT_MIDNIGHT,
+  });
+});
+
+test("o dia novo zera as devoluções", () => {
+  const state = {day: "2026-11-14", count: 4, refunded: 2};
+  assert.deepEqual(consumeQuota(state, NOW, 10).next, {
+    day: "2026-11-15",
+    count: 1,
+    expireAt: NEXT_MIDNIGHT,
+  });
+});
+
+test("a última devolução do teto passa e a seguinte não", () => {
+  const last = refundQuota(
+      {day: "2026-11-15", count: 5, refunded: 1}, "2026-11-15", 2);
+  assert.equal(last.count, 4);
+  assert.equal(last.refunded, 2);
+  assert.equal(refundQuota(last, "2026-11-15", 2), null);
+});
+
+test("sem teto explícito, vale o teto padrão de devoluções", () => {
+  const atLimit = {day: "2026-11-15", count: 5, refunded: DAILY_REFUND_LIMIT};
+  assert.equal(refundQuota(atLimit, "2026-11-15"), null);
+  const belowLimit = {...atLimit, refunded: DAILY_REFUND_LIMIT - 1};
+  assert.equal(
+      refundQuota(belowLimit, "2026-11-15").refunded, DAILY_REFUND_LIMIT);
+});
+
+test("contagem de devoluções malformada conta como zero", () => {
+  for (const refunded of [undefined, null, "2", -1, 1.5]) {
+    const state = {day: "2026-11-15", count: 3, refunded};
+    assert.equal(
+        refundQuota(state, "2026-11-15", 2).refunded, 1, String(refunded));
+    assert.equal(consumeQuota(state, NOW, 10).next.refunded, undefined);
+  }
+});
+
+test("devolução da única chamada do dia volta a contagem a zero", () => {
+  const result = refundQuota({day: "2026-11-15", count: 1}, "2026-11-15");
+  assert.equal(result.count, 0);
+});
+
+test("devolução não desconta a cota de outro dia", () => {
+  assert.equal(refundQuota({day: "2026-11-16", count: 1}, "2026-11-15"), null);
+  assert.equal(refundQuota({day: "2026-11-14", count: 5}, "2026-11-15"), null);
+});
+
+test("sem contagem a devolver, a devolução não muda nada", () => {
+  const nothing = [
+    undefined, null, "x", {}, {day: "2026-11-15"},
+    {day: "2026-11-15", count: 0}, {day: "2026-11-15", count: "2"},
+    {day: "2026-11-15", count: -1}, {day: "2026-11-15", count: 1.5},
+  ];
+  for (const state of nothing) {
+    assert.equal(refundQuota(state, "2026-11-15"), null, JSON.stringify(state));
+  }
 });

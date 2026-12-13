@@ -38,24 +38,28 @@ test("aponta o primeiro campo inválido do payload", () => {
   assert.equal(findInvalidField("WEGE3"), "payload");
   assert.equal(findInvalidField({timeframe: "1d"}), "ticker");
   assert.equal(findInvalidField({ticker: "WEGE3"}), "timeframe");
-  assert.equal(
-      findInvalidField({ticker: "WEGE3", timeframe: "1d", brapiToken: 1}),
-      "brapiToken",
-  );
 });
 
-test("aceita payload válido", () => {
-  assert.equal(
-      findInvalidField({ticker: "WEGE3", timeframe: "1d", brapiToken: "x"}),
-      null,
-  );
+test("aceita payload só com ticker e timeframe", () => {
+  assert.equal(findInvalidField({ticker: "WEGE3", timeframe: "1d"}), null);
 });
 
-test("recusa payload sem token da Brapi", () => {
-  for (const brapiToken of [undefined, null, ""]) {
+test("ignora o token da Brapi que o app antigo ainda manda", () => {
+  for (const brapiToken of ["x", "", null, 1]) {
     assert.equal(
         findInvalidField({ticker: "WEGE3", timeframe: "1d", brapiToken}),
-        "brapiToken",
+        null,
     );
   }
+});
+
+test("token no payload não salva ticker ou timeframe inválido", () => {
+  assert.equal(
+      findInvalidField({ticker: "wege3", timeframe: "1d", brapiToken: "x"}),
+      "ticker",
+  );
+  assert.equal(
+      findInvalidField({ticker: "WEGE3", timeframe: "1D", brapiToken: "x"}),
+      "timeframe",
+  );
 });
