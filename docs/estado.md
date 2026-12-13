@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
+Retrato de 13/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
 
 ## No ar
 
@@ -13,11 +13,11 @@ Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revisão das mudanças do Android 16, o teste em tablet e a compatibilidade com 16 KB. Com o `targetSdk 36`, o Android 16 ignora o `portrait` do manifesto em telas a partir de 600dp de largura mínima, e o app gira em tablet e dobrável: quem cobre isso é o cartão do tablet (5LtEQMNZ), antes de qualquer publicação. O critério de fechamento do cartão do ciclo pede emulador API 36, tablet e emulador 16 KB, que esta bancada não tem: o substituto se decide ao chegar nos cartões do tablet e do 16 KB. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revisão das mudanças do Android 16, o teste em tablet e a compatibilidade com 16 KB. Com o `targetSdk 36`, o Android 16 ignora o `portrait` do manifesto em telas a partir de 600dp de largura mínima, e o app gira em tablet e dobrável. Cada giro recria a Activity, e as telas guardam o que o usuário digitou ou abriu, menos senha e chave de API. O critério de fechamento do cartão do ciclo pede emulador API 36, tablet e emulador 16 KB, que esta bancada não tem. O tablet é o próprio aparelho com a densidade forçada (`adb shell wm density 280`, largura mínima de 617dp), e o substituto do emulador 16 KB se decide no cartão dele. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
-- **Build:** `test` (340 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 19 testes instrumentados passam no aparelho.
+- **Build:** `test` (346 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 26 testes instrumentados passam no aparelho.
 - **Chaves:** no `local.properties`, `BRAPI_TOKEN` e `WEB_CLIENT_ID` estão preenchidos, e o `WEB_CLIENT_ID` é o client OAuth do tipo Web do `google-services.json`. O `FIREBASE_APP_CHECK_DEBUG_TOKEN` segue `REPLACE_ME`. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase.
 - **Aparelho:** os testes rodam num Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo. Ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta.
 - **Pendente no aparelho:** a conta com senha e Google vinculados, e a exclusão e a troca de e-mail no aparelho sem bloqueio de tela. Os dois caminhos têm testes de unidade. O detalhe de cada verificação feita fica no PR e no cartão da entrega.
@@ -28,7 +28,7 @@ C2, plataforma, API 36 e 16 KB, com 4 cartões: a subida para a API 36, a revis�
 
 ## Próximo passo
 
-Testar em tablet (5LtEQMNZ), decidindo ao começar o que substitui o tablet que a bancada não tem. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Verificar a compatibilidade com 16 KB (S6AHqx6M), decidindo ao começar o que substitui o emulador 16 KB que a bancada não tem. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
