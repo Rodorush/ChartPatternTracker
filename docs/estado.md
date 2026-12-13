@@ -13,15 +13,13 @@ Retrato de 13/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C3, backend seguro, com 8 cartões, nesta ordem:
+C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. Faltam, nesta ordem:
 
-1. Versionar o projeto de functions (N21G1NWG): o `firebase.json` roda lint e testes no `predeploy`, e o deploy a partir de um clone limpo publica o mesmo código que está no ar.
-2. Token da Brapi no Secret Manager (5AGmYoCL): a função passa a ler o próprio token, e o `brapiToken` sai do payload.
-3. Devolver a cota na recusa por plano (Ua3PyApJ), que pode ir no mesmo deploy do item 2.
-4. Recusa por cota e recusa por plano sem perder as velas do Room e do Firestore (6fYf5ieF e 8HTOsIM3). Vêm antes do item 5: hoje, na recusa, o app só preserva as velas porque cai para a Brapi direta.
-5. Brapi só pelo servidor (w4ZUHSfs). O app ainda chama a Brapi direto no fallback de velas (`data/BrapiDataSource.kt`) e na lista de ativos (`util/provider/BrapiAssetsProvider.kt`).
-6. Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS).
-7. Ajuste do App Check por tipo de build (UnKPJLek), que não depende dos demais.
+1. Recusa por cota e recusa por plano sem perder as velas do Room e do Firestore (6fYf5ieF e 8HTOsIM3). Vêm antes do item 2: hoje, na recusa, o app só preserva as velas porque cai para a Brapi direta.
+2. Brapi só pelo servidor (w4ZUHSfs). O app ainda chama a Brapi direto no fallback de velas (`data/BrapiDataSource.kt`) e na lista de ativos (`util/provider/BrapiAssetsProvider.kt`).
+3. Teto diário global de chamadas da `updateCandlesticks` (Raka6kc3), que vem antes do item 4.
+4. Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS).
+5. Ajuste do App Check por tipo de build (UnKPJLek), que não depende dos demais.
 
 Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
@@ -38,7 +36,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Recusa por cota e recusa por plano sem perder as velas do Room e do Firestore (6fYf5ieF e 8HTOsIM3), o item 4 do ciclo. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Recusa por cota e recusa por plano sem perder as velas do Room e do Firestore (6fYf5ieF e 8HTOsIM3), o primeiro da lista do ciclo. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
