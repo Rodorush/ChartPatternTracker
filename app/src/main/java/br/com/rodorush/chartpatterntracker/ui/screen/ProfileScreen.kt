@@ -378,6 +378,18 @@ fun ProfileScreen(
         }
     }
 
+    // A nova senha fica fora do estado salvo. Com a Activity recriada durante a reautenticação da
+    // troca de senha, o diálogo voltaria sem senha nova para enviar: volta ao diálogo da troca,
+    // com os campos vazios.
+    LaunchedEffect(showReauthDialog, pendingReauthOp) {
+        if (showReauthDialog && pendingReauthOp == ReauthOp.PASSWORD && newPassword.isEmpty()) {
+            showReauthDialog = false
+            reauthPassword = ""
+            cancelPendingOp()
+            showPasswordDialog = true
+        }
+    }
+
     // E-mail de redefinição disparado de dentro do diálogo "Alterar senha"
     // (caso o usuário não lembre a senha atual).
     LaunchedEffect(resetStatus) {
