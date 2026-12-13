@@ -39,15 +39,14 @@ function isValidTimeframe(timeframe) {
  *
  * @param {*} params payload enviado pelo cliente.
  * @return {?string} nome do primeiro campo inválido, ou `null` se o payload
- * é aceito. `brapiToken` é obrigatório: a função não tem token próprio, para
- * que ninguém gaste a cota de outra pessoa.
+ * é aceito. Só `ticker` e `timeframe` são conferidos; outros campos, como o
+ * `brapiToken` que um app antigo ainda mande, são ignorados, porque o token
+ * é o da função.
  */
 function findInvalidField(params) {
   if (params === null || typeof params !== "object") return "payload";
   if (!isValidTicker(params.ticker)) return "ticker";
   if (!isValidTimeframe(params.timeframe)) return "timeframe";
-  const token = params.brapiToken;
-  if (typeof token !== "string" || token.length === 0) return "brapiToken";
   return null;
 }
 

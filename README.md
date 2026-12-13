@@ -393,11 +393,12 @@ Na pasta `functions/`:
 cd functions
 npm ci
 firebase login
+firebase functions:secrets:set BRAPI_TOKEN
 firebase deploy --only firestore
 firebase deploy --only functions:updateCandlesticks
 ```
 
-O Firestore vai antes da função: as regras escondem do cliente a cota de chamadas que a função grava (ver [Cloud Function](#cloud-function)).
+O `functions:secrets:set` grava no Secret Manager o token da Brapi que a função usa e pede o valor no terminal. Basta uma vez por projeto Firebase; para trocar o token, rode de novo e reimplante a função. O Firestore vai antes da função: as regras escondem do cliente a cota de chamadas que a função grava (ver [Cloud Function](#cloud-function)).
 
 > O `firebase.json` declara Hosting, função, regras e índices do Firestore e regras do Storage. Use sempre `--only`: um `firebase deploy` puro publica tudo de uma vez.
 
@@ -458,9 +459,9 @@ O backend serverless mora em `functions/`, com runtime `nodejs22`. O ponto de en
 **Comportamento:**
 
 1. Só atende usuário logado; chamada sem login recebe `unauthenticated`.
-2. Recebe `ticker`, `timeframe` e `brapiToken` do cliente e valida os três (`functions/validation.js`): ticker com 4 a 10 letras maiúsculas ou dígitos, intervalo da mesma lista de `TimeframeItem` e token obrigatório, porque a função não tem token próprio. O que foge disso recebe `invalid-argument`.
+2. Recebe `ticker` e `timeframe` do cliente e valida os dois (`functions/validation.js`): ticker com 4 a 10 letras maiúsculas ou dígitos e intervalo da mesma lista de `TimeframeItem`. O que foge disso recebe `invalid-argument`. Outros campos do payload são ignorados, como o `brapiToken` que versões antigas do app mandavam.
 3. Conta a chamada na cota diária do usuário (`functions/rateLimit.js`): 300 chamadas por dia, em UTC, guardadas em `rate_limits/{uid}`. Acima disso, recebe `resource-exhausted` antes de qualquer chamada à Brapi, e o app busca direto na Brapi.
-4. Consulta `https://brapi.dev/api/quote/{ticker}?range=3mo&interval={timeframe}&token=...`. Se a Brapi recusa o intervalo porque o plano do token não o libera (400 com `code: "INVALID_INTERVAL"` e `details.feature: "__historical_interval__"`, ver `functions/brapiError.js`), responde `failed-precondition` com `details.reason = "plan-interval"`. O app marca o par como falha, sem buscar direto na Brapi e sem registrar erro no Crashlytics, e até ser fechado não chama mais a função para esse par. Os demais erros da Brapi saem como `internal`.
+4. Consulta `https://brapi.dev/api/quote/{ticker}?range=3mo&interval={timeframe}&token=...` com o token da própria função, lido do segredo `BRAPI_TOKEN` no Secret Manager (`defineSecret`). Se a Brapi recusa o intervalo porque o plano do token não o libera (400 com `code: "INVALID_INTERVAL"` e `details.feature: "__historical_interval__"`, ver `functions/brapiError.js`), responde `failed-precondition` com `details.reason = "plan-interval"`. O app marca o par como falha, sem buscar direto na Brapi e sem registrar erro no Crashlytics, e até ser fechado não chama mais a função para esse par. Os demais erros da Brapi saem como `internal`.
 5. Transforma os dados em objetos `{time, open, high, low, close, volume, fetchedAt}` (`functions/candles.js`). `fetchedAt` é o instante da consulta à Brapi, em ms epoch, igual em todas as velas da chamada. Item sem data válida ou sem um dos quatro preços não é vela: fica fora da gravação e da resposta, e o descarte vai para o log como aviso. A Brapi direta, no app, descarta o mesmo item (`data/BrapiDataSource.kt`).
 6. Persiste em `candlesticks/{ticker}/{timeframe}` no Firestore via batch, regravando os 3 meses. Assim, só a vela do período em andamento na consulta pode estar parcial (no intradiário, a penúltima, porque a última é a transitória), e o `fetchedAt` diz ao app se ela foi lida antes do fechamento. O documento da janela que a chamada não grava de novo sai, inclusive o do horário cujo item veio sem preço.
 7. Retorna o array para o app, que então salva no Room.

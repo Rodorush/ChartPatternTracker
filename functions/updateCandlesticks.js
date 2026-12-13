@@ -1,4 +1,5 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
+const {defineSecret} = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const axios = require("axios");
@@ -15,11 +16,18 @@ const {
 admin.initializeApp();
 
 /**
+ * Token da Brapi da função, guardado no Secret Manager. É criado fora do
+ * código, com `firebase functions:secrets:set BRAPI_TOKEN`, e precisa existir
+ * antes do deploy da função.
+ */
+const BRAPI_TOKEN = defineSecret("BRAPI_TOKEN");
+
+/**
  * Opções da função. `maxInstances` é o teto de instâncias simultâneas; o de
  * chamadas simultâneas é ele vezes a concorrência por instância. O app faz
- * uma chamada por vez por usuário.
+ * uma chamada por vez por usuário. `secrets` dá à função acesso ao token.
  */
-const OPTIONS = {maxInstances: 5};
+const OPTIONS = {maxInstances: 5, secrets: [BRAPI_TOKEN]};
 
 /**
  * Conta mais uma chamada do usuário em `rate_limits/{uid}`, numa transação,
@@ -95,9 +103,9 @@ async function findStaleInWindow(series, windowStart, candlesticks, fetchedAt) {
  * do token não o libera (`brapiError.js`), a função responde
  * `failed-precondition` com `details.reason` igual a `PLAN_INTERVAL_REASON`,
  * para o app tratar a recusa como esperada; os demais erros saem como
- * `internal`. O token da Brapi vem sempre do payload
- * (`brapiToken`): a função não tem token próprio, então quem chama gasta a
- * própria cota. Ele nunca vai para o log: nem o payload, nem o objeto de
+ * `internal`. O token da Brapi é o da função, lido do segredo
+ * `BRAPI_TOKEN`; o `brapiToken` que um app antigo ainda mande no payload é
+ * ignorado. O token nunca vai para o log: nem o payload, nem o objeto de
  * erro do axios, que carrega o token nos parâmetros da requisição.
  */
 exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
@@ -111,7 +119,7 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
     logger.warn("Entrada recusada", {campo: invalidField});
     throw new HttpsError("invalid-argument", `Invalid ${invalidField}`);
   }
-  const {ticker, timeframe, brapiToken} = params;
+  const {ticker, timeframe} = params;
 
   let allowed;
   try {
@@ -136,7 +144,7 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
       params: {
         range: "3mo",
         interval: timeframe,
-        token: brapiToken,
+        token: BRAPI_TOKEN.value(),
       },
     });
 

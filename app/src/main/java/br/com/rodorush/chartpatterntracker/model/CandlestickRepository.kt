@@ -10,7 +10,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import br.com.rodorush.chartpatterntracker.BuildConfig
 import br.com.rodorush.chartpatterntracker.model.PatternOccurrence
 import br.com.rodorush.chartpatterntracker.model.pattern.PatternDetectorRegistry
 
@@ -143,8 +142,7 @@ class CandlestickRepository(
         val callable = Firebase.functions.getHttpsCallable("updateCandlesticks")
         val params = mapOf(
             "ticker" to ticker,
-            "timeframe" to timeframe,
-            "brapiToken" to BuildConfig.BRAPI_TOKEN
+            "timeframe" to timeframe
         )
         try {
             val result = callable.call(params).await()
