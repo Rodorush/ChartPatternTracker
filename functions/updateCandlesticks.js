@@ -4,7 +4,7 @@ const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const axios = require("axios");
 const {findInvalidField} = require("./validation");
-const {consumeQuota} = require("./rateLimit");
+const {utcDay, consumeQuota, refundQuota} = require("./rateLimit");
 const {PLAN_INTERVAL_REASON, isIntervalNotInPlan} = require("./brapiError");
 const {
   toCandlesticks,
@@ -35,16 +35,37 @@ const OPTIONS = {maxInstances: 5, secrets: [BRAPI_TOKEN]};
  * cliente não o lê nem grava (`firestore.rules`).
  *
  * @param {string} uid usuário autenticado da chamada.
- * @return {Promise<boolean>} se a chamada cabe na cota do dia.
+ * @return {Promise<{allowed: boolean, day: string}>} se a chamada cabe na
+ * cota e o dia em que foi contada, que `releaseCall` recebe para desfazê-la.
  */
 async function reserveCall(uid) {
   const db = admin.firestore();
   const ref = db.collection("rate_limits").doc(uid);
   return db.runTransaction(async (tx) => {
+    const now = new Date();
     const snapshot = await tx.get(ref);
-    const {allowed, next} = consumeQuota(snapshot.data(), new Date());
+    const {allowed, next} = consumeQuota(snapshot.data(), now);
     if (allowed) tx.set(ref, next);
-    return allowed;
+    return {allowed, day: utcDay(now)};
+  });
+}
+
+/**
+ * Desfaz em `rate_limits/{uid}`, numa transação, a chamada que `reserveCall`
+ * contou (`refundQuota`). Não desconta nada se o dia da cota já virou.
+ *
+ * @param {string} uid usuário autenticado da chamada.
+ * @param {string} day dia em que a chamada foi contada.
+ * @return {Promise<boolean>} se a chamada foi devolvida.
+ */
+async function releaseCall(uid, day) {
+  const db = admin.firestore();
+  const ref = db.collection("rate_limits").doc(uid);
+  return db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    const next = refundQuota(snapshot.data(), day);
+    if (next) tx.set(ref, next);
+    return next !== null;
   });
 }
 
@@ -100,13 +121,14 @@ async function findStaleInWindow(series, windowStart, candlesticks, fetchedAt) {
  * (ver `validation.js`). Cada usuário tem uma cota diária de chamadas
  * (`rateLimit.js`); acima dela, a função recusa com `resource-exhausted`
  * antes de chamar a Brapi. Quando a Brapi recusa o intervalo porque o plano
- * do token não o libera (`brapiError.js`), a função responde
- * `failed-precondition` com `details.reason` igual a `PLAN_INTERVAL_REASON`,
- * para o app tratar a recusa como esperada; os demais erros saem como
- * `internal`. O token da Brapi é o da função, lido do segredo
- * `BRAPI_TOKEN`; o `brapiToken` que um app antigo ainda mande no payload é
- * ignorado. O token nunca vai para o log: nem o payload, nem o objeto de
- * erro do axios, que carrega o token nos parâmetros da requisição.
+ * do token não o libera (`brapiError.js`), a função devolve a chamada à cota
+ * (`releaseCall`) e responde `failed-precondition` com `details.reason` igual
+ * a `PLAN_INTERVAL_REASON`, para o app tratar a recusa como esperada; os
+ * demais erros saem como `internal` e contam na cota. O token da Brapi é o
+ * da função, lido do segredo `BRAPI_TOKEN`; o `brapiToken` que um app antigo
+ * ainda mande no payload é ignorado. O token nunca vai para o log: nem o
+ * payload, nem o objeto de erro do axios, que carrega o token nos parâmetros
+ * da requisição.
  */
 exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
   if (!request.auth) {
@@ -121,9 +143,9 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
   }
   const {ticker, timeframe} = params;
 
-  let allowed;
+  let reservation;
   try {
-    allowed = await reserveCall(request.auth.uid);
+    reservation = await reserveCall(request.auth.uid);
   } catch (error) {
     logger.error("Erro ao reservar a cota", {
       ticker,
@@ -132,7 +154,7 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
     });
     throw new HttpsError("internal", "Failed to reserve quota");
   }
-  if (!allowed) {
+  if (!reservation.allowed) {
     logger.warn("Cota diária esgotada", {ticker, timeframe});
     throw new HttpsError("resource-exhausted", "Daily call limit reached");
   }
@@ -188,7 +210,22 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
     const status = error.response ? error.response.status : undefined;
     const body = error.response ? error.response.data : undefined;
     if (isIntervalNotInPlan(status, body)) {
-      logger.warn("Intervalo fora do plano do token", {ticker, timeframe});
+      let cotaDevolvida = false;
+      try {
+        cotaDevolvida = await releaseCall(request.auth.uid, reservation.day);
+      } catch (releaseError) {
+        // A recusa segue para o app; só a cota fica gasta.
+        logger.error("Erro ao devolver a cota", {
+          ticker,
+          timeframe,
+          mensagem: releaseError.message,
+        });
+      }
+      logger.warn("Intervalo fora do plano do token", {
+        ticker,
+        timeframe,
+        cotaDevolvida,
+      });
       throw new HttpsError(
           "failed-precondition",
           "Interval not available in the Brapi plan",
