@@ -57,6 +57,8 @@
     let viewportRestoreDone = false;
     let viewportReportScheduled = false;
     let pointerDown = false;
+    let wheelUntil = 0;
+    let programmaticChange = false;
 
     // Nomes curtos dos meses no idioma do app, para o eixo de datas (formato MMM). Sem eles, a
     // biblioteca escreve os meses em inglês. Só vale uma lista de 12 textos.
@@ -345,16 +347,44 @@
         });
     }
 
+    // Mudança do eixo feita pela própria página, que não conta como do usuário.
+    function programmatic(action) {
+        programmaticChange = true;
+        try {
+            return action();
+        } finally {
+            programmaticChange = false;
+        }
+    }
+
     // Aplica uma faixa do eixo X em unidades de vela; devolve se aplicou.
     function applyXRange(range) {
         if (!range || !isFinite(range.xStart) || !isFinite(range.xEnd) || range.xEnd <= range.xStart) return false;
         try {
-            chart.scale.setXScale(range.xStart, range.xEnd);
+            programmatic(() => chart.scale.setXScale(range.xStart, range.xEnd));
             return true;
         } catch (e) {
             console.warn('Failed to apply x range:', e);
             return false;
         }
+    }
+
+    // O enquadramento atual preso ao horário da vela da borda esquerda. A série seguinte pode
+    // começar em outra vela, e o mesmo índice cairia em outra data.
+    function anchorCurrentRange(candles) {
+        const xStart = chart.scale.xStart, xEnd = chart.scale.xEnd;
+        if (!Array.isArray(candles) || candles.length === 0 || !isFinite(xStart) || !isFinite(xEnd)) return null;
+        const i = Math.min(Math.max(Math.floor(xStart), 0), candles.length - 1);
+        return { timestamp: candles[i].timestamp, offset: xStart - i, width: xEnd - xStart };
+    }
+
+    // A faixa da âncora na série nova: a primeira vela no horário dela ou depois; sem nenhuma, a última.
+    function rangeFromAnchor(anchor, candles) {
+        if (!anchor || !Array.isArray(candles) || candles.length === 0) return null;
+        let i = candles.findIndex(c => c.timestamp >= anchor.timestamp);
+        if (i < 0) i = candles.length - 1;
+        const xStart = i + anchor.offset;
+        return { xStart, xEnd: xStart + anchor.width };
     }
 
     // Repõe o enquadramento guardado pelo app, só na primeira carga da página.
@@ -369,9 +399,12 @@
         try {
             if (chart && chart.scale && chart.scale.xChanged && chart.scale.yChanged) {
                 chart.scale.xChanged.subscribe(() => {
-                    // Arrasto e pinça mudam o eixo com o dedo na tela. O toque parado não conta, e
-                    // a mudança feita pela própria página (setData, reposição) também não.
-                    if (pointerDown) userMovedViewport = true;
+                    // Arrasto e pinça mudam o eixo com o dedo na tela, e a roda logo depois de girar.
+                    // O toque parado não conta, e a mudança feita pela própria página (setData,
+                    // reposição) também não, mesmo com o dedo na tela.
+                    if ((pointerDown || performance.now() < wheelUntil) && !programmaticChange) {
+                        userMovedViewport = true;
+                    }
                     repositionPatternRectangles();
                     reportViewport();
                 });
@@ -384,7 +417,7 @@
                 ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(type =>
                     window.addEventListener(type, () => { pointerDown = false; }, opts)
                 );
-                el.addEventListener('wheel', () => { userMovedViewport = true; }, opts);
+                el.addEventListener('wheel', () => { wheelUntil = performance.now() + 300; }, opts);
                 scaleListenersAttached = true;
                 console.log('Scale listeners attached');
             }
@@ -418,18 +451,18 @@
 
             // Carga seguinte, com o enquadramento já mexido pelo usuário: o setData o devolveria
             // ao padrão, e o aviso ao app gravaria o padrão por cima do guardado.
-            const keptRange = viewportRestoreDone && userMovedViewport
-                ? { xStart: chart.scale.xStart, xEnd: chart.scale.xEnd }
+            const keptAnchor = viewportRestoreDone && userMovedViewport
+                ? anchorCurrentRange(currentCandles)
                 : null;
             try {
-                chart.setData({ candles: finalData });
+                programmatic(() => chart.setData({ candles: finalData }));
                 currentCandles = finalData; // guarda para cálculo de bordas entre velas
             } catch (e) {
                 console.error("Error setting chart data:", e);
             }
             // Depois do setData, que devolve o eixo X ao enquadramento padrão.
-            if (keptRange) {
-                applyXRange(keptRange);
+            if (keptAnchor) {
+                applyXRange(rangeFromAnchor(keptAnchor, finalData));
             } else {
                 restoreViewport(!Array.isArray(parsed) ? parsed.viewport : null);
             }
