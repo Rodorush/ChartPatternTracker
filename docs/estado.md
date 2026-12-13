@@ -13,7 +13,17 @@ Retrato de 13/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-Nenhum ciclo aberto. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+C3, backend seguro, com 8 cartões, nesta ordem:
+
+1. Versionar o projeto de functions (N21G1NWG): o `firebase.json` roda lint e testes no `predeploy`, e o deploy a partir de um clone limpo publica o mesmo código que está no ar.
+2. Token da Brapi no Secret Manager (5AGmYoCL): a função passa a ler o próprio token, e o `brapiToken` sai do payload.
+3. Devolver a cota na recusa por plano (Ua3PyApJ), que pode ir no mesmo deploy do item 2.
+4. Recusa por cota e recusa por plano sem perder as velas do Room e do Firestore (6fYf5ieF e 8HTOsIM3). Vêm antes do item 5: hoje, na recusa, o app só preserva as velas porque cai para a Brapi direta.
+5. Brapi só pelo servidor (w4ZUHSfs). O app ainda chama a Brapi direto no fallback de velas (`data/BrapiDataSource.kt`) e na lista de ativos (`util/provider/BrapiAssetsProvider.kt`).
+6. Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS).
+7. Ajuste do App Check por tipo de build (UnKPJLek), que não depende dos demais.
+
+Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
@@ -28,7 +38,7 @@ Nenhum ciclo aberto. Os registros dos ciclos fechados estão em [`docs/sprints/`
 
 ## Próximo passo
 
-Abrir o C3 (backend seguro): levar para `Ciclo atual` os cartões com a etiqueta `C3 Backend`. Ao abrir, conferir o que ainda vale em "Versionar o projeto de functions" e em "Migrar a função para 2ª geração com Secret Manager", porque a função já roda em 2ª geração com o código de `functions/`. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Token da Brapi no Secret Manager (5AGmYoCL): a função lê o token com `defineSecret` e deixa de exigir `brapiToken` no payload. O segredo é criado pelo usuário com `firebase functions:secrets:set BRAPI_TOKEN`, que pede o valor no terminal, sem o token passar pelo chat. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 

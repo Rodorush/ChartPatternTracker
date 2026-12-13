@@ -484,6 +484,8 @@ firebase deploy --only functions:updateCandlesticks
 
 O Firestore vai primeiro, nesta ordem, porque a regra que esconde `rate_limits` do cliente precisa estar no ar antes de a função gravar ali. O mesmo deploy aplica o `firestore.indexes.json`, que liga a política de TTL no campo `expireAt` de `rate_limits`. O campo guarda a meia-noite UTC seguinte, e o Firestore apaga o documento depois que o dia acaba.
 
+O deploy da função roda antes o lint e os testes de `functions/` (`predeploy` do `firebase.json`) e para sem publicar se um deles falha. Os dois usam as dependências instaladas pelo `npm ci`, que precisa ter rodado antes do deploy.
+
 ---
 
 ## Internacionalização
