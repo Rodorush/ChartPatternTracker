@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,12 +62,13 @@ fun RegisterScreen(
 ) {
     val authProvider = LocalAuthProvider.current // Obtemos o AuthProvider do CompositionLocal
 
-    // Estados para os campos
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    // Nome, e-mail e aceite ficam no estado salvo da Activity, que o giro em tela grande recria. As
+    // senhas não vão para o estado salvo e voltam vazias depois do giro.
+    var name by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-    var acceptTerms by remember { mutableStateOf(false) }
+    var acceptTerms by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val launchGoogleSignIn = rememberGoogleSignInLauncher(onSuccess = onSignedIn)
 

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,12 +54,13 @@ fun LoginScreen(
     val context = LocalContext.current
     val authProvider = LocalAuthProvider.current // Obtemos o AuthProvider do CompositionLocal
 
-    // Campos para e-mail e senha
-    var email by remember { mutableStateOf("") }
+    // Em tela grande o app gira, e o giro recria a Activity: o e-mail fica no estado salvo dela. A
+    // senha não vai para o estado salvo e volta vazia depois do giro.
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
     // Os erros só aparecem depois do primeiro toque em ENTRAR, e daí em diante seguem cada tecla.
-    var showErrors by remember { mutableStateOf(false) }
+    var showErrors by rememberSaveable { mutableStateOf(false) }
     val fieldErrors = loginFieldErrors(email, password)
 
     // Fluxo de Google Sign-In encapsulado (ver rememberGoogleSignInLauncher); a navegação
