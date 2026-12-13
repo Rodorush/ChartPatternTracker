@@ -19,6 +19,7 @@ import br.com.rodorush.chartpatterntracker.ui.component.AuthProviderWrapper
 import br.com.rodorush.chartpatterntracker.ui.screen.authentication.ForgotPasswordScreen
 import br.com.rodorush.chartpatterntracker.ui.screen.authentication.LoginScreen
 import br.com.rodorush.chartpatterntracker.ui.screen.authentication.RegisterScreen
+import br.com.rodorush.chartpatterntracker.util.provider.interfaces.AuthProvider
 import br.com.rodorush.chartpatterntracker.util.provider.mock.MockAuthProvider
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -104,7 +105,7 @@ class ScreenStateRestorationTest {
 
     private fun perfil(
         tester: StateRestorationTester,
-        authProvider: MockAuthProvider = MockAuthProvider(email = "giro@exemplo.com", displayName = "Giro")
+        authProvider: AuthProvider = MockAuthProvider(email = "giro@exemplo.com", displayName = "Giro")
     ) = tester.setContent {
         AuthProviderWrapper(authProvider = authProvider) {
             ProfileScreen(onNavigateBack = {})
@@ -140,11 +141,7 @@ class ScreenStateRestorationTest {
         val tester = StateRestorationTester(rule)
         perfil(
             tester,
-            MockAuthProvider(
-                email = "giro@exemplo.com",
-                displayName = "Giro",
-                updatePasswordRequiresRecentLogin = true
-            )
+            TrocaDeSenhaPedeLoginRecente(MockAuthProvider(email = "giro@exemplo.com", displayName = "Giro"))
         )
         campo(R.string.change_password_title).performClick()
         campo(R.string.reauth_password_prompt).performTextInput("atual1")
@@ -159,4 +156,13 @@ class ScreenStateRestorationTest {
         campo(R.string.new_password).assertVazio()
         campo(R.string.confirm_new_password).assertVazio()
     }
+}
+
+/**
+ * Pede login recente na troca de senha mesmo depois da reautenticação, que no [MockAuthProvider]
+ * zera esse pedido. É o caminho que leva o Perfil à reautenticação da troca de senha.
+ */
+private class TrocaDeSenhaPedeLoginRecente(base: MockAuthProvider) : AuthProvider by base {
+    override fun updatePassword(newPassword: String, onResult: (Boolean, String?) -> Unit) =
+        onResult(false, AuthProvider.REQUIRES_RECENT_LOGIN)
 }
