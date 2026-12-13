@@ -7,7 +7,17 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.navigation.compose.rememberNavController
 import br.com.rodorush.chartpatterntracker.navigation.AppNavHost
@@ -59,12 +69,24 @@ class MainActivity : ComponentActivity() {
             ChartPatternTrackerTheme {
                 val navController = rememberNavController()
 
-                AuthProviderWrapper(authProvider = FirebaseAuthProvider()) {
-                    CompositionLocalProvider(LocalPatternProvider provides FirebasePatternProvider()) {
-                        AppNavHost(
-                            navController = navController,
-                            onLogout = { handleLogout() }
+                // Em paisagem, o furo da câmera fica na lateral, e as telas com Scaffold desenham o
+                // conteúdo até a borda. O recuo lateral do recorte vale aqui, para todas as telas, e
+                // é consumido: o safeDrawingPadding das telas sem Scaffold não recua de novo.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .windowInsetsPadding(
+                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
                         )
+                ) {
+                    AuthProviderWrapper(authProvider = FirebaseAuthProvider()) {
+                        CompositionLocalProvider(LocalPatternProvider provides FirebasePatternProvider()) {
+                            AppNavHost(
+                                navController = navController,
+                                onLogout = { handleLogout() }
+                            )
+                        }
                     }
                 }
             }
