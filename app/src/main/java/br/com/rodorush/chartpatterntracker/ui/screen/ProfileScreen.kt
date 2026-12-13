@@ -107,7 +107,8 @@ fun ProfileScreen(
     val cooldown by authViewModel.resendCooldownSeconds.collectAsState()
 
     // Diálogos abertos e nome digitado ficam no estado salvo da Activity, que o giro em tela grande
-    // recria. As senhas não: o diálogo volta aberto, com os campos de senha vazios.
+    // recria. As senhas não: o diálogo volta aberto, com os campos de senha vazios, e a
+    // reautenticação da troca de senha volta à própria troca (ver o efeito depois do passwordStatus).
     var showNameDialog by rememberSaveable { mutableStateOf(false) }
     var showPasswordDialog by rememberSaveable { mutableStateOf(false) }
     var showEmailDialog by rememberSaveable { mutableStateOf(false) }
