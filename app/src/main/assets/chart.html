@@ -50,11 +50,13 @@
     // Modelos dinâmicos ancorados no canvas
     let patternRectModels = [];
     // Enquadramento horizontal (zoom e arrasto). O app o guarda para o giro da tela, que recria o
-    // WebView: só depois de o usuário tocar no gráfico, para a página nova, sem toque, abrir no
-    // enquadramento padrão da própria largura. A reposição vale só na primeira carga da página.
+    // WebView: só depois de o usuário arrastar ou dar zoom, para a página nova abrir, sem isso, no
+    // enquadramento padrão da própria largura. O app o repõe na primeira carga da página; nas
+    // seguintes, como a releitura que o giro dispara, a página mantém o enquadramento em que está.
     let userMovedViewport = false;
     let viewportRestoreDone = false;
     let viewportReportScheduled = false;
+    let pointerDown = false;
 
     // Nomes curtos dos meses no idioma do app, para o eixo de datas (formato MMM). Sem eles, a
     // biblioteca escreve os meses em inglês. Só vale uma lista de 12 textos.
@@ -343,17 +345,23 @@
         });
     }
 
+    // Aplica uma faixa do eixo X em unidades de vela; devolve se aplicou.
+    function applyXRange(range) {
+        if (!range || !isFinite(range.xStart) || !isFinite(range.xEnd) || range.xEnd <= range.xStart) return false;
+        try {
+            chart.scale.setXScale(range.xStart, range.xEnd);
+            return true;
+        } catch (e) {
+            console.warn('Failed to apply x range:', e);
+            return false;
+        }
+    }
+
     // Repõe o enquadramento guardado pelo app, só na primeira carga da página.
     function restoreViewport(viewport) {
         if (viewportRestoreDone) return;
         viewportRestoreDone = true;
-        if (!viewport || !isFinite(viewport.xStart) || !isFinite(viewport.xEnd) || viewport.xEnd <= viewport.xStart) return;
-        try {
-            chart.scale.setXScale(viewport.xStart, viewport.xEnd);
-            userMovedViewport = true;
-        } catch (e) {
-            console.warn('Failed to restore viewport:', e);
-        }
+        if (applyXRange(viewport)) userMovedViewport = true;
     }
 
     function attachScaleListeners() {
@@ -361,17 +369,25 @@
         try {
             if (chart && chart.scale && chart.scale.xChanged && chart.scale.yChanged) {
                 chart.scale.xChanged.subscribe(() => {
+                    // Arrasto e pinça mudam o eixo com o dedo na tela. O toque parado não conta, e
+                    // a mudança feita pela própria página (setData, reposição) também não.
+                    if (pointerDown) userMovedViewport = true;
                     repositionPatternRectangles();
                     reportViewport();
                 });
                 chart.scale.yChanged.subscribe(() => repositionPatternRectangles());
+                const opts = { passive: true, capture: true };
+                const el = document.getElementById('chart');
+                ['pointerdown', 'touchstart'].forEach(type =>
+                    el.addEventListener(type, () => { pointerDown = true; }, opts)
+                );
+                ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(type =>
+                    window.addEventListener(type, () => { pointerDown = false; }, opts)
+                );
+                el.addEventListener('wheel', () => { userMovedViewport = true; }, opts);
                 scaleListenersAttached = true;
                 console.log('Scale listeners attached');
             }
-            const el = document.getElementById('chart');
-            ['pointerdown', 'touchstart', 'wheel'].forEach(type =>
-                el.addEventListener(type, () => { userMovedViewport = true; }, { passive: true, capture: true })
-            );
         } catch (e) {
             console.warn('Failed to attach scale listeners:', e);
         }
@@ -400,6 +416,11 @@
                 }
             }
 
+            // Carga seguinte, com o enquadramento já mexido pelo usuário: o setData o devolveria
+            // ao padrão, e o aviso ao app gravaria o padrão por cima do guardado.
+            const keptRange = viewportRestoreDone && userMovedViewport
+                ? { xStart: chart.scale.xStart, xEnd: chart.scale.xEnd }
+                : null;
             try {
                 chart.setData({ candles: finalData });
                 currentCandles = finalData; // guarda para cálculo de bordas entre velas
@@ -407,7 +428,11 @@
                 console.error("Error setting chart data:", e);
             }
             // Depois do setData, que devolve o eixo X ao enquadramento padrão.
-            restoreViewport(!Array.isArray(parsed) ? parsed.viewport : null);
+            if (keptRange) {
+                applyXRange(keptRange);
+            } else {
+                restoreViewport(!Array.isArray(parsed) ? parsed.viewport : null);
+            }
 
             try {
                 chart.setAutoScale(true);

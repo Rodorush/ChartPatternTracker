@@ -379,7 +379,7 @@ class WebAppInterface(
 /**
  * Enquadramento horizontal que o usuário deu ao gráfico com zoom ou arrasto, em unidades de vela da
  * DXCharts (`xStart`..`xEnd`). Fica no estado salvo da tela ([Saver]), para o gráfico recriado pelo
- * giro reabrir no mesmo trecho. Sem toque do usuário, fica vazio, e o gráfico abre no enquadramento
+ * giro reabrir no mesmo trecho. Sem zoom nem arrasto, fica vazio, e o gráfico abre no enquadramento
  * padrão da largura da tela.
  *
  * A página o atualiza pela ponte do JavaScript, fora da thread principal.
