@@ -9,8 +9,9 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * A `updateCandlesticks` devolve à cota diária do usuário a chamada recusada por plano, até um
  * teto de devoluções por dia, mas cada recusa ainda custa uma ida à função e à Brapi, e a mesma
- * recusa voltaria em toda varredura. A chave é o par, não só o tempo gráfico: a recusa depende do ativo, e há ativos
- * que o plano libera em todos os tempos enquanto recusa outros no mesmo tempo.
+ * recusa voltaria em toda varredura. A chave é o par, não só o tempo gráfico: a recusa depende
+ * do ativo, e há ativos que o plano libera em todos os tempos enquanto recusa outros no mesmo
+ * tempo.
  */
 internal class RefusedPairs {
     private val pairs: MutableSet<Pair<String, String>> = ConcurrentHashMap.newKeySet()
