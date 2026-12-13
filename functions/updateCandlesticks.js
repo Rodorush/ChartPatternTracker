@@ -52,7 +52,8 @@ async function reserveCall(uid) {
 
 /**
  * Desfaz em `rate_limits/{uid}`, numa transação, a chamada que `reserveCall`
- * contou (`refundQuota`). Não desconta nada se o dia da cota já virou.
+ * contou (`refundQuota`). Não desconta nada se o dia da cota já virou ou se
+ * o teto de devoluções do dia (`DAILY_REFUND_LIMIT`) já foi atingido.
  *
  * @param {string} uid usuário autenticado da chamada.
  * @param {string} day dia em que a chamada foi contada.
@@ -121,14 +122,14 @@ async function findStaleInWindow(series, windowStart, candlesticks, fetchedAt) {
  * (ver `validation.js`). Cada usuário tem uma cota diária de chamadas
  * (`rateLimit.js`); acima dela, a função recusa com `resource-exhausted`
  * antes de chamar a Brapi. Quando a Brapi recusa o intervalo porque o plano
- * do token não o libera (`brapiError.js`), a função devolve a chamada à cota
- * (`releaseCall`) e responde `failed-precondition` com `details.reason` igual
- * a `PLAN_INTERVAL_REASON`, para o app tratar a recusa como esperada; os
- * demais erros saem como `internal` e contam na cota. O token da Brapi é o
- * da função, lido do segredo `BRAPI_TOKEN`; o `brapiToken` que um app antigo
- * ainda mande no payload é ignorado. O token nunca vai para o log: nem o
- * payload, nem o objeto de erro do axios, que carrega o token nos parâmetros
- * da requisição.
+ * do token não o libera (`brapiError.js`), a função devolve a chamada à cota,
+ * até o teto de devoluções do dia (`releaseCall`), e responde
+ * `failed-precondition` com `details.reason` igual a `PLAN_INTERVAL_REASON`,
+ * para o app tratar a recusa como esperada; os demais erros saem como
+ * `internal` e contam na cota. O token da Brapi é o da função, lido do
+ * segredo `BRAPI_TOKEN`; o `brapiToken` que um app antigo ainda mande no
+ * payload é ignorado. O token nunca vai para o log: nem o payload, nem o
+ * objeto de erro do axios, que carrega o token nos parâmetros da requisição.
  */
 exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
   if (!request.auth) {
