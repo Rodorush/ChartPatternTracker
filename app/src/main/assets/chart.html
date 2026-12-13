@@ -49,6 +49,12 @@
     let scaleListenersAttached = false;
     // Modelos dinâmicos ancorados no canvas
     let patternRectModels = [];
+    // Enquadramento horizontal (zoom e arrasto). O app o guarda para o giro da tela, que recria o
+    // WebView: só depois de o usuário tocar no gráfico, para a página nova, sem toque, abrir no
+    // enquadramento padrão da própria largura. A reposição vale só na primeira carga da página.
+    let userMovedViewport = false;
+    let viewportRestoreDone = false;
+    let viewportReportScheduled = false;
 
     // Nomes curtos dos meses no idioma do app, para o eixo de datas (formato MMM). Sem eles, a
     // biblioteca escreve os meses em inglês. Só vale uma lista de 12 textos.
@@ -67,6 +73,12 @@
 
     function initializeChart() {
         try {
+            // O onload e o onPageFinished do app chamam esta função. Um segundo createChart no
+            // mesmo elemento deixaria o primeiro gráfico órfão, com os ouvintes de escala.
+            if (chart) {
+                AndroidInterface.chartInitialized();
+                return;
+            }
             if (typeof DXChart === 'undefined') {
                 console.error("DXChart is not loaded");
                 return;
@@ -317,15 +329,49 @@
         }
     }
 
+    // Um aviso por quadro: durante o arrasto, o xChanged dispara a cada passo.
+    function reportViewport() {
+        if (!userMovedViewport || viewportReportScheduled) return;
+        viewportReportScheduled = true;
+        requestAnimationFrame(() => {
+            viewportReportScheduled = false;
+            try {
+                AndroidInterface.viewportChanged(chart.scale.xStart, chart.scale.xEnd);
+            } catch (e) {
+                console.warn('viewportChanged failed:', e);
+            }
+        });
+    }
+
+    // Repõe o enquadramento guardado pelo app, só na primeira carga da página.
+    function restoreViewport(viewport) {
+        if (viewportRestoreDone) return;
+        viewportRestoreDone = true;
+        if (!viewport || !isFinite(viewport.xStart) || !isFinite(viewport.xEnd) || viewport.xEnd <= viewport.xStart) return;
+        try {
+            chart.scale.setXScale(viewport.xStart, viewport.xEnd);
+            userMovedViewport = true;
+        } catch (e) {
+            console.warn('Failed to restore viewport:', e);
+        }
+    }
+
     function attachScaleListeners() {
         if (scaleListenersAttached) return;
         try {
             if (chart && chart.scale && chart.scale.xChanged && chart.scale.yChanged) {
-                chart.scale.xChanged.subscribe(() => repositionPatternRectangles());
+                chart.scale.xChanged.subscribe(() => {
+                    repositionPatternRectangles();
+                    reportViewport();
+                });
                 chart.scale.yChanged.subscribe(() => repositionPatternRectangles());
                 scaleListenersAttached = true;
                 console.log('Scale listeners attached');
             }
+            const el = document.getElementById('chart');
+            ['pointerdown', 'touchstart', 'wheel'].forEach(type =>
+                el.addEventListener(type, () => { userMovedViewport = true; }, { passive: true, capture: true })
+            );
         } catch (e) {
             console.warn('Failed to attach scale listeners:', e);
         }
@@ -360,6 +406,8 @@
             } catch (e) {
                 console.error("Error setting chart data:", e);
             }
+            // Depois do setData, que devolve o eixo X ao enquadramento padrão.
+            restoreViewport(!Array.isArray(parsed) ? parsed.viewport : null);
 
             try {
                 chart.setAutoScale(true);
