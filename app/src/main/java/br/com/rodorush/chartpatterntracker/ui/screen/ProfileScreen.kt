@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -420,9 +423,15 @@ fun ProfileScreen(
         }
     }
 
+    // Sem Scaffold, a tela aplica os insets ela mesma: com o edge-to-edge, o app desenha sob as
+    // barras do sistema. A conta com senha tem mais botões que a do Google, então a tela rola;
+    // quando cabe, o Spacer com peso ainda leva o Voltar para o fim, porque a rolagem mantém a
+    // altura mínima.
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

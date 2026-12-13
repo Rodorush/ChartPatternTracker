@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +57,10 @@ class AuthenticationActivity : ComponentActivity() {
         } else {
             ROUTE_LOGIN
         }
+
+        // Cor dos ícones das barras conforme o tema do sistema, como na MainActivity. Sem isso, o
+        // tema claro do XML deixa os ícones brancos sobre o fundo claro do login.
+        enableEdgeToEdge()
 
         setContent {
             ChartPatternTrackerTheme {

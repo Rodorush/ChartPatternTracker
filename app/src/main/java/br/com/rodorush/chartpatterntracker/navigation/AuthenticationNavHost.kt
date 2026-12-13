@@ -46,10 +46,20 @@ fun AuthenticationNavHost(
                     onNavigateToForgotPassword = { navController.navigate(ROUTE_FORGOT_PASSWORD) }
                 )
             }
-            composable(ROUTE_REGISTER) {
+            composable(ROUTE_REGISTER) { entry ->
                 RegisterScreen(
                     onSignedIn = onSignedIn,
-                    onNavigateToLogin = { navController.navigate(ROUTE_LOGIN) },
+                    // A seta e o "Entrar" voltam ao login que abriu o cadastro: um navigate
+                    // empilharia outro, e o Voltar do sistema traria o cadastro de novo. O cadastro
+                    // fora do topo descarta o segundo toque de um toque duplo, que chegaria com o
+                    // login já no topo e cairia no navigate de reserva.
+                    onNavigateToLogin = {
+                        if (navController.currentBackStackEntry?.id == entry.id &&
+                            !navController.popBackStack(ROUTE_LOGIN, inclusive = false)
+                        ) {
+                            navController.navigate(ROUTE_LOGIN)
+                        }
+                    },
                     onNavigateToVerifyEmail = {
                         navController.navigate(ROUTE_VERIFY_EMAIL) {
                             popUpTo(ROUTE_LOGIN) { inclusive = true }
@@ -57,9 +67,9 @@ fun AuthenticationNavHost(
                     }
                 )
             }
-            composable(ROUTE_FORGOT_PASSWORD) {
+            composable(ROUTE_FORGOT_PASSWORD) { entry ->
                 ForgotPasswordScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStackFrom(entry) }
                 )
             }
             composable(ROUTE_VERIFY_EMAIL) {

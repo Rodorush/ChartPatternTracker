@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -58,6 +59,8 @@ fun AppNavHost(
         navController.navigate(Screen.Profile.route) { launchSingleTop = true }
     }
 
+    // Os voltar das telas passam pelo popBackStackFrom: no toque duplo, o segundo toque chega à
+    // tela que já está saindo e desempilharia também a de baixo, deixando o NavHost vazio.
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -78,14 +81,14 @@ fun AppNavHost(
             )
         }
 
-        composable(Screen.SelectChartPattern.route) {
+        composable(Screen.SelectChartPattern.route) { backStackEntry ->
             // Usar a mesma instância do ScreeningViewModel
             val screeningViewModel: ScreeningViewModel = koinViewModel(
                 viewModelStoreOwner = viewModelStoreOwner
             )
             SelectChartPatternScreen(
                 viewModel = screeningViewModel,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                 onNextClick = { navController.navigate(Screen.SelectAssets.route) },
                 onNavigateToDetails = { patternId ->
                     navController.navigate(Screen.ChartPatternDetail.createRoute(patternId))
@@ -94,14 +97,14 @@ fun AppNavHost(
             )
         }
 
-        composable(Screen.SelectAssets.route) {
+        composable(Screen.SelectAssets.route) { backStackEntry ->
             val screeningViewModel: ScreeningViewModel = koinViewModel(
                 viewModelStoreOwner = viewModelStoreOwner
             )
             CompositionLocalProvider(LocalAssetsProvider provides koinInject<AssetsProvider>()) {
                 SelectAssetsScreen(
                     viewModel = screeningViewModel,
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                     onNextClick = { navController.navigate(Screen.SelectTimeframes.route) },
                     onNavigateHome = { navController.popBackStack(Screen.Main.route, false) },
                     onChartClick = { ticker ->
@@ -112,10 +115,10 @@ fun AppNavHost(
             }
         }
 
-        composable(Screen.RealTimeQuotes.route) {
+        composable(Screen.RealTimeQuotes.route) { backStackEntry ->
             CompositionLocalProvider(LocalAssetsProvider provides koinInject<AssetsProvider>()) {
                 RealTimeQuotesScreen(
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                     onRowClick = { ticker ->
                         navController.navigate(Screen.ChartDetail.createRoute(ticker, "1d", null, false))
                     },
@@ -124,26 +127,26 @@ fun AppNavHost(
             }
         }
 
-        composable(Screen.SelectTimeframes.route) {
+        composable(Screen.SelectTimeframes.route) { backStackEntry ->
             val screeningViewModel: ScreeningViewModel = koinViewModel(
                 viewModelStoreOwner = viewModelStoreOwner
             )
             SelectTimeframesScreen(
                 viewModel = screeningViewModel,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                 onNextClick = { navController.navigate(Screen.ScreeningResults.route) },
                 onNavigateHome = { navController.popBackStack(Screen.Main.route, false) },
                 onNavigateToProfile = navigateToProfile
             )
         }
 
-        composable(Screen.ScreeningResults.route) {
+        composable(Screen.ScreeningResults.route) { backStackEntry ->
             val screeningViewModel: ScreeningViewModel = koinViewModel(
                 viewModelStoreOwner = viewModelStoreOwner
             )
             ScreeningResultsScreen(
                 viewModel = screeningViewModel,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                 onNavigateHome = { navController.popBackStack(Screen.Main.route, false) },
                 onCardClick = { ticker, timeframe, patternId ->
                     navController.navigate(Screen.ChartDetail.createRoute(ticker, timeframe, patternId))
@@ -174,7 +177,7 @@ fun AppNavHost(
                 timeframe = timeframe,
                 patternId = patternId,
                 detectPatterns = detectPatterns,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStackFrom(backStackEntry) }
             )
         }
 
@@ -184,14 +187,14 @@ fun AppNavHost(
         ) { backStackEntry ->
             val patternId = backStackEntry.arguments?.getString("patternId") ?: ""
             ChartPatternDetailScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                 patternId = patternId
             )
         }
 
-        composable(Screen.Settings.route) {
+        composable(Screen.Settings.route) { backStackEntry ->
             SettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                 onNavigateToProfile = navigateToProfile,
                 onNavigateToDisclaimer = {
                     navController.navigate(Screen.Disclaimer.createRoute(readOnly = true))
@@ -219,16 +222,30 @@ fun AppNavHost(
                     }
                 },
                 onDecline = onLogout,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStackFrom(backStackEntry) }
             )
         }
 
-        composable(Screen.Profile.route) {
+        composable(Screen.Profile.route) { backStackEntry ->
             ProfileScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                 // O aviso de risco volta sozinho no próximo cadastro, que ganha outro uid (NF-05).
                 onAccountDeleted = onLogout
             )
         }
     }
+}
+
+/**
+ * Volta da tela [entry]: desempilha só se ela ainda está no topo da pilha.
+ *
+ * O segundo toque de um toque duplo no voltar chega à tela que já está saindo, com a animação em
+ * curso, e um `popBackStack` puro tiraria também a tela de baixo, deixando o `NavHost` vazio, com
+ * a tela em branco. A guarda pela entrada, e não pelo ciclo de vida, deixa passar o Voltar do
+ * sistema que chega pelo `BackHandler` enquanto a tela ainda está entrando.
+ *
+ * @param entry a entrada da tela que pede a volta, recebida no bloco `composable` da rota.
+ */
+internal fun NavHostController.popBackStackFrom(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id) popBackStack()
 }
