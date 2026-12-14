@@ -5,7 +5,7 @@ import br.com.rodorush.customlogs.Log
 import androidx.lifecycle.viewModelScope
 import br.com.rodorush.chartpatterntracker.R
 import br.com.rodorush.chartpatterntracker.model.AssetItem
-import br.com.rodorush.chartpatterntracker.model.IntervalNotInPlanException
+import br.com.rodorush.chartpatterntracker.model.CallRefusedException
 import br.com.rodorush.chartpatterntracker.model.PatternItem
 import br.com.rodorush.chartpatterntracker.model.ScreeningPair
 import br.com.rodorush.chartpatterntracker.model.ScreeningResult
@@ -184,9 +184,9 @@ class ScreeningViewModel(
                         }
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (e: IntervalNotInPlanException) {
-                        // Recusa esperada, já registrada no repositório: o par vai para
-                        // as falhas sem virar erro no Crashlytics.
+                    } catch (e: CallRefusedException) {
+                        // Recusa esperada, já registrada no repositório, para o par sem série
+                        // no Room: ele vai para as falhas sem virar erro no Crashlytics.
                         null
                     } catch (e: Exception) {
                         Log.e(

@@ -11,7 +11,9 @@ import br.com.rodorush.chartpatterntracker.data.AssetDataSource
 import br.com.rodorush.chartpatterntracker.data.BrapiDataSource
 import br.com.rodorush.chartpatterntracker.data.MockDataSource
 import br.com.rodorush.chartpatterntracker.model.Candlestick
+import br.com.rodorush.chartpatterntracker.model.CallRefusedException
 import br.com.rodorush.chartpatterntracker.model.CandlestickRepository
+import br.com.rodorush.chartpatterntracker.model.DailyQuotaExceededException
 import br.com.rodorush.chartpatterntracker.model.IntervalNotInPlanException
 import br.com.rodorush.chartpatterntracker.model.PatternDisplayMode
 import br.com.rodorush.chartpatterntracker.model.PatternOccurrence
@@ -44,8 +46,14 @@ enum class ChartError {
     /** A série veio sem velas, como a do ativo sem negócios no período. */
     NO_CANDLES,
 
-    /** O plano do token da Brapi não libera o tempo gráfico para o ativo. */
+    /**
+     * O plano do token da Brapi não libera o tempo gráfico para o ativo, e o Room não tem a
+     * série.
+     */
     NOT_IN_PLAN,
+
+    /** A cota diária de chamadas do usuário à função acabou, e o Room não tem a série. */
+    QUOTA_EXCEEDED,
 
     /**
      * Nenhuma fonte entregou a série, nem o Room vencido. Vale também para o pedido sem ticker
@@ -63,6 +71,7 @@ internal fun chartErrorOf(outcome: Result<SeriesLoad>): ChartError? {
     val failure = outcome.exceptionOrNull()
     return when {
         failure is IntervalNotInPlanException -> ChartError.NOT_IN_PLAN
+        failure is DailyQuotaExceededException -> ChartError.QUOTA_EXCEEDED
         failure != null -> ChartError.FETCH_FAILED
         outcome.getOrNull()?.candles.isNullOrEmpty() -> ChartError.NO_CANDLES
         else -> null
@@ -290,7 +299,7 @@ class ChartViewModel(
                     Result.success(load)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: IntervalNotInPlanException) {
+                } catch (e: CallRefusedException) {
                     // Recusa esperada, já registrada no repositório.
                     Result.failure(e)
                 } catch (e: Exception) {
@@ -365,14 +374,14 @@ class ChartViewModel(
      * lote, onde o ChartViewModel é compartilhado e qualquer mutação causaria contaminação
      * cruzada entre iterações ou com a tela de gráfico ativa.
      *
-     * A série vem de [loadSeries]: quando nem o repositório nem a fonte direta respondem, vale
-     * a série vencida do Room, e o resultado sai marcado como desatualizado. A detecção vê só as
-     * velas fechadas dela ([closedCandles]).
+     * A série vem de [loadSeries]: quando nem o repositório nem a fonte direta respondem, ou
+     * quando a função recusa o par, vale a série vencida do Room, e o resultado sai marcado como
+     * desatualizado. A detecção vê só as velas fechadas dela ([closedCandles]).
      *
      * @return ocorrências por ID de padrão; sem nenhuma e com [ScreeningScan.emptySeries] quando
      * a série veio sem velas.
-     * @throws IntervalNotInPlanException quando o plano do token da Brapi não libera o
-     * intervalo. A fonte direta não é tentada, porque recusaria o mesmo intervalo.
+     * @throws CallRefusedException quando a função recusa o par, pelo plano do token da Brapi ou
+     * pela cota diária do usuário, e o Room não tem a série. A fonte direta não é tentada.
      * @throws Exception quando nenhuma fonte, nem o Room vencido, entrega a série, para o
      * chamador distinguir falha de busca de ausência de padrão.
      */

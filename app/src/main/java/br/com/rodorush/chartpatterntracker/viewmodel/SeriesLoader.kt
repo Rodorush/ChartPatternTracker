@@ -1,7 +1,7 @@
 package br.com.rodorush.chartpatterntracker.viewmodel
 
+import br.com.rodorush.chartpatterntracker.model.CallRefusedException
 import br.com.rodorush.chartpatterntracker.model.Candlestick
-import br.com.rodorush.chartpatterntracker.model.IntervalNotInPlanException
 import br.com.rodorush.customlogs.Log
 import kotlinx.coroutines.CancellationException
 
@@ -24,8 +24,10 @@ data class SeriesLoad(
  *
  * A Brapi direta e o Room vencido só entram quando o repositório falhou. Se ele respondeu vazio
  * sem falha, a resposta é a da Brapi pela função, com o mesmo `range`: a Brapi direta repetiria
- * a consulta, e o Room não tem a série. A recusa do plano do token da Brapi encerra a busca,
- * porque a Brapi direta recusaria o mesmo intervalo e o Room não tem a série.
+ * a consulta, e o Room não tem a série. A recusa da função, pelo plano do token da Brapi ou pela
+ * cota diária do usuário ([CallRefusedException]), vai direto ao Room vencido, que já tem o que a
+ * leitura do Firestore trouxe: a Brapi direta recusaria o mesmo intervalo, e na cota ela
+ * contornaria o limite do usuário.
  *
  * @param ticker e [timeframe] identificam o par no log.
  * @param fromRepository série válida do repositório; com exceção passa adiante, e vazia sem
@@ -34,7 +36,7 @@ data class SeriesLoad(
  * @param fromStaleCache série do Room sem conferir a validade.
  * @return série vazia, com `stale = false`, quando o repositório respondeu vazio sem falha, ou
  * quando ele falhou, a Brapi direta respondeu sem velas e sem falha e o Room não tem a série.
- * @throws IntervalNotInPlanException quando o repositório recusa o par pelo plano.
+ * @throws CallRefusedException quando a função recusa o par e o Room não tem a série.
  * @throws Exception a falha da Brapi direta, quando o Room também não tem a série.
  */
 internal suspend fun loadSeries(
@@ -49,8 +51,12 @@ internal suspend fun loadSeries(
         fromRepository()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: IntervalNotInPlanException) {
-        throw e
+    } catch (e: CallRefusedException) {
+        // A recusa já virou breadcrumb no repositório; aqui não vai ao Crashlytics.
+        val saved = readStaleCache(ticker, timeframe, fromStaleCache)
+        if (saved.isEmpty()) throw e
+        Log.w(TAG, "Função recusou $ticker-$timeframe (${e.javaClass.simpleName}); série vencida do Room")
+        return SeriesLoad(saved, stale = true)
     } catch (e: Exception) {
         // O repositório já registrou o erro; a Brapi direta é a próxima tentativa.
         repositoryFailed = true

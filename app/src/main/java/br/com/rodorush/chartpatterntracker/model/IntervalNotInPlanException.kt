@@ -4,8 +4,8 @@ import com.google.firebase.functions.FirebaseFunctionsException
 
 /**
  * O plano do token da Brapi não libera o tempo gráfico pedido, e a `updateCandlesticks`
- * devolveu a recusa. É uma resposta esperada, não um defeito: quem a recebe não registra
- * erro no Crashlytics nem tenta a Brapi direta, que recusaria o mesmo intervalo.
+ * devolveu a recusa. É uma recusa esperada ([CallRefusedException]); a Brapi direta
+ * recusaria o mesmo intervalo.
  *
  * @param cause a [FirebaseFunctionsException] original da chamada; `null` quando a recusa vem
  * de [RefusedPairs], que lembra o par já recusado e não chama a função de novo.
@@ -14,7 +14,7 @@ class IntervalNotInPlanException(
     val ticker: String,
     val timeframe: String,
     cause: Throwable?
-) : Exception("Intervalo $timeframe fora do plano do token da Brapi ($ticker)", cause)
+) : CallRefusedException("Intervalo $timeframe fora do plano do token da Brapi ($ticker)", cause)
 
 /**
  * Valor de `details.reason` que a `updateCandlesticks` manda na recusa por plano. É o mesmo

@@ -60,6 +60,7 @@ private const val TAG = "ChartDetailScreen"
 internal fun chartErrorMessage(error: ChartError): Int = when (error) {
     ChartError.NO_CANDLES -> R.string.chart_error_no_candles
     ChartError.NOT_IN_PLAN -> R.string.chart_error_not_in_plan
+    ChartError.QUOTA_EXCEEDED -> R.string.chart_error_quota_exceeded
     ChartError.FETCH_FAILED -> R.string.chart_error_fetch_failed
 }
 

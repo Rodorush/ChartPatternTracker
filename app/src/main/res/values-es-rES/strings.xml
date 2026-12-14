@@ -128,6 +128,7 @@
     </string-array>
     <string name="chart_error_no_candles">Sin velas en el período.</string>
     <string name="chart_error_not_in_plan">Tiempo gráfico no disponible para este activo.</string>
+    <string name="chart_error_quota_exceeded">Límite diario de consultas alcanzado. Inténtalo de nuevo mañana.</string>
     <string name="chart_error_fetch_failed">No se pudieron obtener los datos del gráfico.</string>
     <string name="no_patterns_found">No se encontraron patrones.</string>
     <string name="pattern_display_title">Visualización de patrones</string>

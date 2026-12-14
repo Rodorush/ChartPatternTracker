@@ -20,6 +20,7 @@ class CandlestickRepository(
     private val refusedPairs = RefusedPairs()
     private val emptyPairs = EmptyPairs()
     private val recentCalls = RecentCalls()
+    private val exhaustedQuota = ExhaustedQuota()
 
     /**
      * Velas dos últimos 90 dias do par, pelo cache em camadas: o Room, depois o Firestore e,
@@ -44,8 +45,15 @@ class CandlestickRepository(
      * A vela lida por uma busca simultânea mais nova fica, e a resposta com item inválido só
      * regrava, sem apagar. Cada vela vai para o Room com o instante em que a função a leu da Brapi.
      *
+     * Quando a função recusa o par pelo plano ou pela cota ([CallRefusedException]), o que a
+     * leitura do Firestore trouxe vai para o Room do mesmo jeito antes de a recusa seguir: é o
+     * mais novo que há, e quem chama serve a série do Room como desatualizada. Esgotada a cota, a
+     * função não é chamada de novo até ela virar ([ExhaustedQuota]); o par recusado pelo plano não
+     * lê mais nem o Firestore enquanto o app está aberto ([RefusedPairs]).
+     *
      * @param range não é usado: a função busca sempre 3 meses.
-     * @throws IntervalNotInPlanException quando o plano do token da Brapi recusa o par.
+     * @throws CallRefusedException quando a função recusa o par pelo plano do token da Brapi ou
+     * pela cota diária do usuário.
      */
     suspend fun fetchCandlesticks(ticker: String, timeframe: String, range: String = "3mo"): List<Candlestick> {
         return withContext(Dispatchers.IO) {
@@ -61,46 +69,16 @@ class CandlestickRepository(
                     Log.d(TAG, "fetchCandlesticks($ticker,$timeframe): cache local com ${existingCandlesticks.size} velas")
                     existingCandlesticks
                 } else {
-                    val readStart = firestoreReadStart(latest, timeframe)
-                    val remote = firestoreService.fetchCandlesticks(ticker, timeframe, readStart, today)
-                    val remoteUpToDate = remote.candles.isNotEmpty() &&
-                        CandleFreshness.isUpToDate(remote.candles.last().time, remote.fetchedAt, today, timeframe)
-                    // Com o Firestore desatualizado, vale só a resposta da função: ela traz os
-                    // 3 meses e é mais nova que a leitura do Firestore, feita antes da chamada.
-                    val fetched = if (remoteUpToDate) {
-                        remote
-                    } else {
-                        // O RecentCalls fica por fora: a série vazia que ele devolve não pode
-                        // chegar ao EmptyPairs, que a lembraria como par sem velas.
-                        recentCalls.guard(ticker, timeframe, today) {
-                            refusedPairs.guard(ticker, timeframe) {
-                                emptyPairs.guard(ticker, timeframe, today) {
-                                    callUpdateCandlesticks(ticker, timeframe, today)
-                                }
-                            }
-                        }
+                    val origin = refusedPairs.guard(ticker, timeframe) {
+                        fetchRemote(ticker, timeframe, firestoreReadStart(latest, timeframe), today)
                     }
-
-                    if (fetched.candles.isNotEmpty()) {
-                        val entities = fetched.candles.toEntities(ticker, timeframe, fetched.fetchedAt)
-                        if (fetched.complete) {
-                            // A função traz a janela inteira; a consulta ao Firestore começa em readStart.
-                            val windowStart = if (remoteUpToDate) readStart else fetched.candles.minOf { it.time }
-                            dao.replaceFrom(ticker, timeframe, windowStart, fetched.fetchedAt, entities)
-                        } else {
-                            // O item inválido pode ser uma vela que o Room tem boa: só regrava.
-                            dao.insertAll(entities)
-                        }
-                    }
-
                     val finalCandlesticks = dao.getCandlesticks(ticker, timeframe, threeMonthsAgo).toCandlesticks()
-                    val source = if (remoteUpToDate) "Firestore" else "função"
-                    Log.d(TAG, "fetchCandlesticks($ticker,$timeframe): ${finalCandlesticks.size} velas (origem=$source, gravadas=${fetched.candles.size})")
+                    Log.d(TAG, "fetchCandlesticks($ticker,$timeframe): ${finalCandlesticks.size} velas ($origin)")
                     finalCandlesticks
                 }
-            } catch (e: IntervalNotInPlanException) {
-                // Recusa esperada: a primeira do par vira breadcrumb em callUpdateCandlesticks;
-                // as seguintes vêm de RefusedPairs, sem chamar a função, só com Log.d.
+            } catch (e: CallRefusedException) {
+                // Recusa esperada: a primeira vira breadcrumb em callUpdateCandlesticks; as
+                // seguintes vêm de RefusedPairs ou de ExhaustedQuota, sem chamar a função, só com Log.d.
                 throw e
             } catch (caught: Exception) {
                 val e = if (caught is CancellationException) cancellationAsFailure(caught) else caught
@@ -113,6 +91,71 @@ class CandlestickRepository(
                 )
                 throw e
             }
+        }
+    }
+
+    /**
+     * Lê a série do Firestore a partir de [readStart] e, se ela está desatualizada, da função, e
+     * grava no Room a resposta que vale. Quando a função recusa, grava a leitura do Firestore
+     * antes de a recusa seguir.
+     *
+     * @param today instante da busca, em ms epoch.
+     * @return a origem do que foi gravado e quantas velas, para o log.
+     * @throws CallRefusedException quando a função recusa o par.
+     */
+    private suspend fun fetchRemote(ticker: String, timeframe: String, readStart: Long, today: Long): String {
+        val remote = firestoreService.fetchCandlesticks(ticker, timeframe, readStart, today)
+        val remoteUpToDate = remote.candles.isNotEmpty() &&
+            CandleFreshness.isUpToDate(remote.candles.last().time, remote.fetchedAt, today, timeframe)
+        if (remoteUpToDate) {
+            persist(ticker, timeframe, remote, readStart)
+            return "origem=Firestore, gravadas=${remote.candles.size}"
+        }
+        // Com o Firestore desatualizado, vale só a resposta da função: ela traz os 3 meses e é
+        // mais nova que a leitura do Firestore, feita antes da chamada.
+        val fetched = try {
+            // O RecentCalls fica por fora: a série vazia que ele devolve não pode chegar ao
+            // EmptyPairs, que a lembraria como par sem velas.
+            recentCalls.guard(ticker, timeframe, today) {
+                emptyPairs.guard(ticker, timeframe, today) {
+                    exhaustedQuota.guard(today) {
+                        callUpdateCandlesticks(ticker, timeframe, today)
+                    }
+                }
+            }
+        } catch (e: CallRefusedException) {
+            // Sem a resposta da função, a leitura do Firestore é o mais novo que há, e a série
+            // servida na recusa é a do Room.
+            persist(ticker, timeframe, remote, readStart)
+            throw e
+        }
+        persist(ticker, timeframe, fetched, windowStart = null)
+        return "origem=função, gravadas=${fetched.candles.size}"
+    }
+
+    /**
+     * Grava no Room as velas de [fetched], carimbadas com o instante da leitura na Brapi. A
+     * resposta completa substitui o trecho do Room a partir de [windowStart]
+     * ([CandlestickDao.replaceFrom]); a que trouxe item inválido só regrava, porque o item pode
+     * ser uma vela que o Room tem boa. Sem velas, nada muda.
+     *
+     * @param windowStart início do trecho que a resposta cobre, em ms epoch: o da leitura do
+     * Firestore. `null` para a resposta da função, que cobre a janela inteira, desde a primeira
+     * vela dela.
+     */
+    private suspend fun persist(
+        ticker: String,
+        timeframe: String,
+        fetched: RemoteCandlesticks,
+        windowStart: Long?
+    ) {
+        if (fetched.candles.isEmpty()) return
+        val entities = fetched.candles.toEntities(ticker, timeframe, fetched.fetchedAt)
+        if (fetched.complete) {
+            val from = windowStart ?: fetched.candles.minOf { it.time }
+            dao.replaceFrom(ticker, timeframe, from, fetched.fetchedAt, entities)
+        } else {
+            dao.insertAll(entities)
         }
     }
 
@@ -133,6 +176,7 @@ class CandlestickRepository(
      * resposta não traz `fetchedAt`.
      * @throws IllegalStateException quando a resposta não traz lista de velas válidas
      * ([parseUpdateCandlesticksResponse]).
+     * @throws CallRefusedException quando a função recusa o par pelo plano ou pela cota.
      */
     private suspend fun callUpdateCandlesticks(
         ticker: String,
@@ -167,6 +211,12 @@ class CandlestickRepository(
                 // ficariam presas ao próximo crash sem relação com a recusa.
                 Log.w(TAG, "Intervalo fora do plano do token da Brapi: $ticker-$timeframe")
                 throw IntervalNotInPlanException(ticker, timeframe, e)
+            }
+            if (e is FirebaseFunctionsException && isDailyQuotaExceeded(e.code.name, e.details)) {
+                // Breadcrumb sem Throwable, como a recusa por plano.
+                val retryAfterMs = retryAfterOf(e.details)
+                Log.w(TAG, "Cota diária da updateCandlesticks esgotada em $ticker-$timeframe; prazo=$retryAfterMs ms")
+                throw DailyQuotaExceededException(retryAfterMs, e)
             }
             Log.e(
                 TAG,
