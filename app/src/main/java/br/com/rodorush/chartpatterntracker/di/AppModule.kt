@@ -9,7 +9,7 @@ import br.com.rodorush.chartpatterntracker.model.CandlestickRepository
 import br.com.rodorush.chartpatterntracker.model.FirestoreService
 import br.com.rodorush.chartpatterntracker.util.AppPreferences
 import br.com.rodorush.chartpatterntracker.util.provider.AssetListCache
-import br.com.rodorush.chartpatterntracker.util.provider.BrapiAssetsProvider
+import br.com.rodorush.chartpatterntracker.util.provider.FirebaseAssetsProvider
 import br.com.rodorush.chartpatterntracker.util.provider.interfaces.AssetsProvider
 import br.com.rodorush.chartpatterntracker.viewmodel.ChartViewModel
 import br.com.rodorush.chartpatterntracker.viewmodel.ScreeningViewModel
@@ -40,7 +40,7 @@ val appModule = module {
     single { AppPreferences(get<SharedPreferences>()) }
 
     single<AssetsProvider> {
-        BrapiAssetsProvider(AssetListCache(File(androidContext().filesDir, "brapi_quote_list.json")))
+        FirebaseAssetsProvider(AssetListCache(File(androidContext().filesDir, "brapi_quote_list.json")))
     }
 
     viewModel {

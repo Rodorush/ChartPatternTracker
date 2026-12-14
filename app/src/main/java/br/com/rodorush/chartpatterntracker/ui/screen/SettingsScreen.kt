@@ -14,24 +14,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -54,13 +44,7 @@ fun SettingsScreen(
     onNavigateToDisclaimer: () -> Unit = {}
 ) {
     val viewModel: ChartViewModel = koinViewModel()
-    val currentSource by viewModel.currentSource.collectAsState()
     val displayMode by viewModel.patternDisplayMode.collectAsState()
-    // A chave é segredo do usuário, como a senha: fora do estado salvo da Activity, volta vazia
-    // depois do giro em tela grande.
-    var apiKeyInput by remember { mutableStateOf("") }
-    var selectedSource by remember { mutableStateOf(currentSource.javaClass.simpleName.removeSuffix("DataSource")) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
     // Sem Scaffold, a tela aplica os insets ela mesma: com o edge-to-edge, o app desenha sob as
@@ -111,57 +95,6 @@ fun SettingsScreen(
                         },
                         colors = SwitchDefaults.colors()
                     )
-                }
-            }
-        }
-
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = !expanded },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            TextField(
-                value = selectedSource,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.data_source)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryEditable)
-                    .fillMaxWidth()
-            )
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                listOf("Brapi", "Mock", "AlphaVantage").forEach { source ->
-                    DropdownMenuItem(
-                        text = { Text(source) },
-                        onClick = {
-                            selectedSource = source
-                            viewModel.setDataSource(source)
-                            expanded = false
-                        }
-                    )
-                }
-            }
-        }
-
-        if (currentSource.requiresApiKey()) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = apiKeyInput,
-                    onValueChange = { apiKeyInput = it },
-                    label = { Text(stringResource(R.string.api_key)) },
-                    modifier = Modifier.weight(1f)
-                )
-                Button(
-                    onClick = { viewModel.setApiKey(apiKeyInput) },
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .align(Alignment.CenterVertically)
-                ) {
-                    Text(stringResource(R.string.apply))
                 }
             }
         }

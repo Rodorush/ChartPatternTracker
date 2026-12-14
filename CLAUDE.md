@@ -24,7 +24,7 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 - DI: `di/AppModule.kt`, que também cria o único banco Room (`chart_pattern_db`)
 - Providers (CompositionLocal — em rota para Koin via REFACT-05): `util/provider/`
 - Strings i18n: `app/src/main/res/values{,-pt-rBR,-en-rUS,-es-rES}/strings.xml`
-- Cloud Function: `functions/updateCandlesticks.js`, exportada por `functions/index.js`
+- Cloud Functions: `functions/updateCandlesticks.js` (velas) e `functions/listAssets.js` (lista de ativos), exportadas por `functions/index.js`. São o único caminho do app até a Brapi
 - Regras do Firestore e do Storage: `firestore.rules` e `storage.rules`, declaradas no `firebase.json`
 
 ## Convenções deste repositório
@@ -61,13 +61,13 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 ## Não faça (regras endurecidas após auditoria de qualidade v1.0 → v1.1)
 
 - **Nunca logar `BuildConfig.BRAPI_TOKEN`** ou maps/objetos que contenham o token. Já houve vazamento via `Log.d` em `CandlestickRepository`; a regra existe para não acontecer de novo. A CustomLogs em release silencia `DEBUG`/`VERBOSE` no logcat, mas isso é defesa em profundidade — `WARN`/`ERROR` continuam indo pro Crashlytics, então o token nunca pode aparecer em log de qualquer nível.
-- **Nunca instanciar `Retrofit.Builder()` ou `FirebaseFirestore.getInstance()` dentro de Composables.** I/O fica no ViewModel/Repository. `REFACT-02` e `REFACT-04` ainda em aberto, mas a regra **já vale para código novo**.
+- **Nunca instanciar cliente de rede (como `Retrofit.Builder()`) ou `FirebaseFirestore.getInstance()` dentro de Composables.** I/O fica no ViewModel/Repository. `REFACT-04` ainda em aberto, mas a regra **já vale para código novo**.
 - **Nunca usar `as` sem `?`** em payload de rede ou Firestore. Use `as?` + `filterIsInstance` ou desserialize com cuidado.
 - **Nunca usar `!!`** quando `?.let { }`, `as?` ou `requireNotNull(...)` resolvem. `!!` em UI Compose é especialmente arriscado por causa de recomposição.
 - **Não chamar `chartViewModel.fetchData` em loop**: cada chamada cancela a busca anterior ainda em curso e só a última publica o resultado, então o loop perde os pares do meio. Para screening em lote use `chartViewModel.runScreening(...)` que é `suspend` e retorna direto.
 - **Não passar `{ navController.popBackStack() }` puro como voltar de tela.** Usar `navController.popBackStackFrom(entry)` (`navigation/AppNavHost.kt`), com a entrada que o bloco `composable` da rota recebe: o segundo toque de um toque duplo chega à tela que já está saindo, desempilha também a de baixo e deixa o `NavHost` vazio, com a tela em branco. Guarda pelo ciclo de vida (`dropUnlessResumed`) não serve: a tela com `BackHandler` repassa o Voltar do sistema ao mesmo callback, e ele seria engolido enquanto a tela ainda entra.
 - **Não deixar tela sem `Scaffold` sem insets.** Com o edge-to-edge imposto, ela desenha sob as barras do sistema: o `Column` raiz leva `safeDrawingPadding()` e, se o conteúdo pode passar da altura da tela, `verticalScroll`. Com `Scaffold`, o `TopAppBar` e o `BottomAppBar` tratam os insets das barras, e o conteúdo precisa aplicar o `innerPadding`. O recorte da câmera, que em paisagem fica na lateral, sai uma vez só no `MainActivity`, em volta do `NavHost`: tela nova não o trata de novo.
-- **Não guardar em `remember` o que o usuário digita ou abre.** Em tela a partir de 600dp o app gira mesmo com o `portrait` do manifesto, e o giro recria a Activity: texto, diálogo e menu aberto vão em `rememberSaveable`. Senha e chave de API ficam em `remember` e voltam vazias, e o fluxo que dependia delas volta ao passo que as pede.
+- **Não guardar em `remember` o que o usuário digita ou abre.** Em tela a partir de 600dp o app gira mesmo com o `portrait` do manifesto, e o giro recria a Activity: texto, diálogo e menu aberto vão em `rememberSaveable`. Senha e outro segredo digitado ficam em `remember` e voltam vazios, e o fluxo que dependia deles volta ao passo que os pede.
 - **Não liberar o WebView num `DisposableEffect` que lança coroutine.** O escopo do `rememberCoroutineScope` já está cancelado no `onDispose`, e o `launch` não roda: o `destroy()` vai no `onRelease` do `AndroidView`.
 - **Não engolir `CancellationException`** com `try { ... } catch (_: Exception) {}` em coroutines — quebra cancelamento estrutural. Se realmente precisa engolir, capture `CancellationException` separadamente e re-lance.
 - **Não enfraquecer teste para fazê-lo passar**: assert removido ou afrouxado, teste apagado ou com `@Ignore`, valor esperado mudado sem justificativa no próprio diff. Se o comportamento mudou de propósito, o motivo vai no commit ou no cartão.

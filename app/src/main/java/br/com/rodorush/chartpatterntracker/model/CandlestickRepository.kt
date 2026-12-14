@@ -138,8 +138,8 @@ class CandlestickRepository(
      * da função, ela é o mais novo que há, e a série servida na recusa é a do Room. Não grava se o
      * Room já tem leitura mais nova que a dela, de uma busca simultânea do par que a função
      * atendeu: a vela de mesmo horário seria trocada pela versão mais velha. A falha ao gravar
-     * vai para o log e não substitui a recusa, para quem chama não a tratar como falha comum e
-     * cair na Brapi direta.
+     * vai para o log e não substitui a recusa, para quem chama não a tratar como falha comum: o
+     * gráfico mostraria a falha de busca em vez do motivo da recusa.
      */
     private suspend fun keepOnRefusal(
         ticker: String,

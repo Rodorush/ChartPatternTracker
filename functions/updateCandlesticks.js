@@ -1,8 +1,8 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
-const {defineSecret} = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const axios = require("axios");
+const {BRAPI_TOKEN} = require("./secrets");
 const {findInvalidField} = require("./validation");
 const {
   utcDay,
@@ -19,13 +19,6 @@ const {
 } = require("./candles");
 
 admin.initializeApp();
-
-/**
- * Token da Brapi da função, guardado no Secret Manager. É criado fora do
- * código, com `firebase functions:secrets:set BRAPI_TOKEN`, e precisa existir
- * antes do deploy da função.
- */
-const BRAPI_TOKEN = defineSecret("BRAPI_TOKEN");
 
 /**
  * Opções da função. `maxInstances` é o teto de instâncias simultâneas; o de

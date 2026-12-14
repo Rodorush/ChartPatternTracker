@@ -36,7 +36,7 @@ Itens marcados com **Reservado ao mantenedor** não aceitam contribuição exter
 
 | ID | Item | Origem | Prioridade |
 |----|------|--------|------------|
-| BUG-01 | `[x]` **Velas com valor 0 em alguns ativos.** A Brapi não manda 0: manda `open: null` em todos os itens do `1d` e do `1wk` de alguns ETFs de renda fixa, e o Gson da Brapi direta transformava o `null` em `0.0`. O item sem data ou sem um dos quatro preços é descartado na função e na Brapi direta, e o par fica sem velas. | `Bugs e roteiro.txt` | Alta |
+| BUG-01 | `[x]` **Velas com valor 0 em alguns ativos.** A Brapi não manda 0: manda `open: null` em todos os itens do `1d` e do `1wk` de alguns ETFs de renda fixa. O item sem data ou sem um dos quatro preços é descartado na função, e o par fica sem velas. | `Bugs e roteiro.txt` | Alta |
 | BUG-02 | `[ ]` **Multiplicação por milissegundos nos timestamps.** Verificar a real necessidade dessa transformação no pipeline atual. | `Bugs e roteiro.txt` | Média |
 | BUG-03 | `[ ]` **Regra do `lastUpdate` em `CandlestickEntity`.** Atualizar o registro **somente se** `lastUpdate == time`; se for maior, manter. Hoje a regra não está formalizada. | `Bugs e roteiro.txt` | Média |
 | BUG-04 | `[ ]` **Previews do Compose quebram na IDE** quando há fontes de dados externas envolvidas. Refatorar para usar implementações mockadas via `LocalAuthProvider` / `LocalPatternProvider` em previews. | `Bugs e roteiro.txt` | Média |
@@ -89,7 +89,7 @@ Itens marcados com **Reservado ao mantenedor** não aceitam contribuição exter
 | NF-22 | `[ ]` **Verificação de email — fase 2 (Cloud Function + template próprio).** **Só executar se** branding total do email ou métricas de entrega/bounce virarem requisito. Migrar para `auth().generateEmailVerificationLink()` + envio via SendGrid/Resend; Firestore guardando `lastVerificationEmailSentAt` e contador de tentativas para rate limit server-side. | Diferimento explícito: enquanto o template do Console atender, evita custo de SendGrid e código a manter. |
 | NF-04 | `[ ]` **Chamadas à Brapi pelo servidor.** O app passa a consultar a Brapi pela Cloud Function, que guarda o token, e o build deixa de pedir `BRAPI_TOKEN`. | `Bugs e roteiro.txt` |
 | NF-05 | `[x]` **Tela de Disclaimer** sobre risco de operações no mercado financeiro. Gate de "Li e concordo" uma vez por conta no aparelho (aceite persistido por uid em `AppPreferences.disclaimerAcceptedUids`/`SharedPreferences`), ancorado no `AppNavHost` pós-login como `startDestination` quando a conta atual ainda não aceitou; reacessível em modo leitura via card em `SettingsScreen` (rota `disclaimer?readOnly={readOnly}`). Nova `DisclaimerScreen`, `util/AppPreferences.kt` (single Koin reusando o store `app_prefs`), strings nos 3 locales + default. | `Bugs e roteiro.txt` |
-| NF-06 | `[ ]` **Fonte de dados internacional** ativando o `AlphaVantageApi` (já parcialmente implementado em `data/AlphaVantageApi.kt`). Hoje o campo `timeSeries` não casa com a chave `Time Series (Daily)` da resposta, então essa fonte sempre falha. | Código |
+| NF-06 | `[ ]` **Fonte de dados internacional**, como a AlphaVantage, consultada pelo servidor, como a Brapi. | Código |
 
 ---
 
@@ -143,7 +143,7 @@ Itens marcados com **Reservado ao mantenedor** não aceitam contribuição exter
 | QA-01 | `[x]` **Testes unitários para os 10 detectores** (positivo, negativo limítrofe e boundary; 10/10 cobertos). |
 | QA-02 | `[ ]` **Testes de UI com `ComposeTestRule`** para fluxos críticos (login, screening, gráfico). |
 | QA-03 | `[ ]` **Testes de integração** Firestore + Room. |
-| QA-04 | `[ ]` **Resiliência de API** — retry com backoff exponencial em `BrapiDataSource`. |
+| QA-04 | `[ ]` **Resiliência de API** — retry com backoff exponencial nas chamadas às Cloud Functions (`updateCandlesticks` e `listAssets`). |
 | QA-05 | `[ ]` **Validação de payload** mais robusta após mudanças quebradoras da Brapi. |
 | QA-06 | `[ ]` **Métricas de performance** das funções (tempo de execução, memória). |
 | QA-07 | `[ ]` **Lint configurado** com regras consistentes (Detekt, ktlint). |
@@ -180,7 +180,6 @@ Itens documentados durante a auditoria de qualidade de v1.0 → v1.1. **Não for
 | ID | Item | Motivação |
 |----|------|-----------|
 | REFACT-01 | `[ ]` **Camada de domínio com Use Cases.** Extrair `StartScreeningUseCase` e `DetectPatternsUseCase` a partir do que hoje está em `ScreeningViewModel.startScreening` e em `ChartViewModel.fetchData`/`runScreening`. ViewModels passam a coordenar e expor estado. | Hoje os ViewModels concentram orquestração + I/O + formatação, dificultando testes e violando SRP. |
-| REFACT-02 | `[ ]` **Singleton `Retrofit` via Koin.** Hoje `Retrofit.Builder()` aparece em `BrapiDataSource`, `BrapiAssetsProvider` e `AlphaVantageApi`. Criar `single { retrofitBrapi() }` em `AppModule` e injetar. | Reduz alocações duplicadas, alinha com o restante da DI e prepara o terreno para interceptors (logging, retry, App Check). |
 | REFACT-03 | `[ ]` **`sealed class` para UiState.** Substituir os múltiplos `StateFlow` paralelos (`isLoading`, `error`, `data`) em `ScreeningViewModel` e `ChartViewModel` por estados consolidados (Loading/Success/Error). `AuthenticationViewModel` já tem `VerificationStatus` como sealed class após NF-21 — usar como modelo. | Remove combinações inválidas (loading=true com error≠null) e simplifica os Composables. |
 | REFACT-04 | `[ ]` **Abstrair Firebase atrás de interfaces de repositório.** Hoje `FirebaseFirestore.getInstance()` aparece direto em `FirestoreService` e `FirebasePatternProvider`, e `Firebase.functions` em `CandlestickRepository`, o que deixa sem teste a ligação do `RefusedPairs` e do `EmptyPairs` com a chamada à `updateCandlesticks`. Introduzir `AssetRepository`, `PatternRepository` etc. e fazer Firebase virar detalhe de implementação. | Pré-requisito para testar ViewModels sem rede e para trocar de backend no futuro. |
 | REFACT-05 | `[ ]` **Unificar Providers em Koin.** `AuthProvider` e `PatternProvider` hoje vivem como `CompositionLocal` paralelo ao Koin; o `AssetsProvider` já é `single` no Koin, mas chega às telas pelo `CompositionLocal`. Migrar para Koin com qualifier `mock` vs `real`. | Elimina dois sistemas de DI concorrentes; troca de implementação em testes/dev fica padronizada. |
