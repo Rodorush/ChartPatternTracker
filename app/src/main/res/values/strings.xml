@@ -85,9 +85,6 @@
     <string name="search_patterns_found" >Pesquisar padrões encontrados</string>
     <string name="patterns_found_completed">Padrões Completos Encontrados</string>
     <string name="settings">Configurações</string>
-    <string name="data_source">Fonte de Dados</string>
-    <string name="api_key">Chave da API</string>
-    <string name="apply">Aplicar</string>
     <string name="timeframe_1m">1 Minuto</string>
     <string name="timeframe_2m">2 Minutos</string>
     <string name="timeframe_5m">5 Minutos</string>

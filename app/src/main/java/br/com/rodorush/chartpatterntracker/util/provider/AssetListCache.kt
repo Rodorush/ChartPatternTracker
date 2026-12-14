@@ -1,7 +1,7 @@
 package br.com.rodorush.chartpatterntracker.util.provider
 
-import br.com.rodorush.chartpatterntracker.api.BrapiApiService.QuoteListResponse
-import br.com.rodorush.chartpatterntracker.api.BrapiApiService.StockQuote
+import br.com.rodorush.chartpatterntracker.api.QuoteListResponse
+import br.com.rodorush.chartpatterntracker.api.StockQuote
 import br.com.rodorush.customlogs.Log
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
@@ -13,10 +13,10 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Última lista do `/quote/list` da Brapi, gravada em [file] para a seleção de ativos abrir sem
+ * Última lista de ativos da `listAssets`, gravada em [file] para a seleção de ativos abrir sem
  * rede.
  *
- * Guarda o DTO da Brapi como chegou, em JSON. O `proguard-rules.pro` mantém as classes de
+ * Guarda o DTO da lista ([QuoteListResponse]) em JSON. O `proguard-rules.pro` mantém as classes de
  * `api.**`, então os nomes dos campos não mudam de um build para outro e a lista gravada por
  * uma versão do app continua legível na seguinte.
  */

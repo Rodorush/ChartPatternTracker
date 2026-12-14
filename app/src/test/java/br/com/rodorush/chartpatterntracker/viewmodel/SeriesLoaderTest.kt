@@ -15,53 +15,37 @@ import java.io.IOException
 class SeriesLoaderTest {
 
     private val fresh = listOf(candle(2))
-    private val direct = listOf(candle(3))
     private val saved = listOf(candle(1))
 
-    private var brapiCalls = 0
     private var cacheCalls = 0
 
     private fun candle(time: Long) = Candlestick(time, 10f, 11f, 9f, 10.5f, 100)
 
     private suspend fun load(
         fromRepository: suspend () -> List<Candlestick>,
-        fromBrapi: Result<List<Candlestick>>,
-        fromStaleCache: List<Candlestick>
+        fromStaleCache: suspend () -> List<Candlestick>
     ) = loadSeries(
         ticker = "PETR4",
         timeframe = "1d",
         fromRepository = fromRepository,
-        fromBrapi = { brapiCalls++; fromBrapi },
-        fromStaleCache = { cacheCalls++; fromStaleCache }
+        fromStaleCache = { cacheCalls++; fromStaleCache() }
     )
 
+    private suspend fun load(fromRepository: suspend () -> List<Candlestick>, staleCache: List<Candlestick>) =
+        load(fromRepository) { staleCache }
+
     @Test
-    fun `serie do repositorio dispensa as outras fontes`() = runTest {
-        val result = load({ fresh }, Result.success(direct), saved)
+    fun `serie do repositorio dispensa o Room vencido`() = runTest {
+        val result = load({ fresh }, saved)
 
         assertEquals(fresh, result.candles)
         assertFalse(result.stale)
-        assertEquals(0, brapiCalls)
         assertEquals(0, cacheCalls)
     }
 
     @Test
-    fun `falha do repositorio passa para a Brapi direta`() = runTest {
-        val result = load({ throw IOException("sem rede") }, Result.success(direct), saved)
-
-        assertEquals(direct, result.candles)
-        assertFalse(result.stale)
-        assertEquals(1, brapiCalls)
-        assertEquals(0, cacheCalls)
-    }
-
-    @Test
-    fun `sem nenhuma fonte serve o Room vencido marcado como desatualizado`() = runTest {
-        val result = load(
-            { throw IOException("sem rede") },
-            Result.failure(IOException("sem rede")),
-            saved
-        )
+    fun `falha do repositorio serve o Room vencido marcado como desatualizado`() = runTest {
+        val result = load({ throw IOException("sem rede") }, saved)
 
         assertEquals(saved, result.candles)
         assertTrue(result.stale)
@@ -69,78 +53,34 @@ class SeriesLoaderTest {
     }
 
     @Test
-    fun `Brapi direta vazia tambem cai no Room vencido`() = runTest {
-        val result = load({ throw IOException("sem rede") }, Result.success(emptyList()), saved)
+    fun `falha do repositorio sem Room relanca a falha`() = runTest {
+        val failure = IOException("sem rede")
 
-        assertEquals(saved, result.candles)
-        assertTrue(result.stale)
+        val e = runCatching { load({ throw failure }, emptyList()) }.exceptionOrNull()
+
+        assertSame(failure, e)
+        assertEquals(1, cacheCalls)
     }
 
     @Test
-    fun `repositorio falha, Brapi direta vazia e Room vazio devolvem serie vazia`() = runTest {
-        val result = load({ throw IOException("sem rede") }, Result.success(emptyList()), emptyList())
+    fun `falha ao ler o Room vencido relanca a falha do repositorio`() = runTest {
+        val failure = IOException("sem rede")
 
-        assertTrue(result.candles.isEmpty())
-        assertFalse(result.stale)
-        assertEquals(1, cacheCalls)
+        val e = runCatching {
+            load({ throw failure }) { throw IllegalStateException("disco") }
+        }.exceptionOrNull()
+
+        assertSame(failure, e)
     }
 
     @Test
     fun `repositorio vazio sem falha nao le o Room vencido`() = runTest {
-        // Vazio sem falha quer dizer que o Room não tem a série na janela.
-        val result = load({ emptyList() }, Result.success(emptyList()), saved)
+        // A resposta vazia da função já é a da Brapi, e o Room não tem a série na janela.
+        val result = load({ emptyList() }, saved)
 
         assertTrue(result.candles.isEmpty())
         assertFalse(result.stale)
         assertEquals(0, cacheCalls)
-    }
-
-    @Test
-    fun `repositorio vazio sem falha nao chama a Brapi direta`() = runTest {
-        // A resposta vazia da função já é a da Brapi, com o mesmo range.
-        val result = load({ emptyList() }, Result.success(direct), saved)
-
-        assertTrue(result.candles.isEmpty())
-        assertFalse(result.stale)
-        assertEquals(0, brapiCalls)
-        assertEquals(0, cacheCalls)
-    }
-
-    @Test
-    fun `falha ao ler o Room vencido relanca a falha da Brapi direta`() = runTest {
-        val brapiFailure = IOException("sem rede")
-
-        val e = runCatching {
-            loadSeries(
-                ticker = "PETR4",
-                timeframe = "1d",
-                fromRepository = { throw IOException("função") },
-                fromBrapi = { Result.failure(brapiFailure) },
-                fromStaleCache = { throw IllegalStateException("disco") }
-            )
-        }.exceptionOrNull()
-
-        assertSame(brapiFailure, e)
-    }
-
-    @Test
-    fun `sem nenhuma fonte e sem Room relanca a falha da Brapi direta`() = runTest {
-        val brapiFailure = IOException("sem rede")
-
-        val e = runCatching {
-            load({ throw IOException("função") }, Result.failure(brapiFailure), emptyList())
-        }.exceptionOrNull()
-
-        assertSame(brapiFailure, e)
-        assertEquals(1, cacheCalls)
-    }
-
-    @Test
-    fun `fontes vazias sem falha devolvem serie vazia e atual`() = runTest {
-        val result = load({ emptyList() }, Result.success(emptyList()), emptyList())
-
-        assertTrue(result.candles.isEmpty())
-        assertFalse(result.stale)
     }
 
     private val planRefusal =
@@ -149,69 +89,64 @@ class SeriesLoaderTest {
         DailyQuotaExceededException(retryAfterMs = 60_000, cause = RuntimeException("resource-exhausted"))
 
     @Test
-    fun `recusa do plano serve o Room vencido sem Brapi direta`() = runTest {
-        val result = load({ throw planRefusal }, Result.success(direct), saved)
+    fun `recusa do plano serve o Room vencido`() = runTest {
+        val result = load({ throw planRefusal }, saved)
 
         assertEquals(saved, result.candles)
         assertTrue(result.stale)
-        assertEquals(0, brapiCalls)
         assertEquals(1, cacheCalls)
     }
 
     @Test
     fun `recusa do plano sem Room relanca a recusa`() = runTest {
-        val e = runCatching { load({ throw planRefusal }, Result.success(direct), emptyList()) }
-            .exceptionOrNull()
+        val e = runCatching { load({ throw planRefusal }, emptyList()) }.exceptionOrNull()
 
         assertSame(planRefusal, e)
-        assertEquals(0, brapiCalls)
     }
 
     @Test
-    fun `recusa por cota serve o Room vencido sem Brapi direta`() = runTest {
-        // A Brapi direta contornaria a cota do usuário.
-        val result = load({ throw quotaRefusal }, Result.success(direct), saved)
+    fun `recusa por cota serve o Room vencido`() = runTest {
+        val result = load({ throw quotaRefusal }, saved)
 
         assertEquals(saved, result.candles)
         assertTrue(result.stale)
-        assertEquals(0, brapiCalls)
         assertEquals(1, cacheCalls)
     }
 
     @Test
     fun `recusa por cota sem Room relanca a recusa`() = runTest {
-        val e = runCatching { load({ throw quotaRefusal }, Result.success(direct), emptyList()) }
-            .exceptionOrNull()
+        val e = runCatching { load({ throw quotaRefusal }, emptyList()) }.exceptionOrNull()
 
         assertSame(quotaRefusal, e)
-        assertEquals(0, brapiCalls)
     }
 
     @Test
     fun `falha ao ler o Room na recusa relanca a recusa`() = runTest {
         val e = runCatching {
-            loadSeries(
-                ticker = "WEGE3",
-                timeframe = "1wk",
-                fromRepository = { throw quotaRefusal },
-                fromBrapi = { brapiCalls++; Result.success(direct) },
-                fromStaleCache = { throw IllegalStateException("disco") }
-            )
+            load({ throw quotaRefusal }) { throw IllegalStateException("disco") }
         }.exceptionOrNull()
 
         assertSame(quotaRefusal, e)
-        assertEquals(0, brapiCalls)
     }
 
     @Test
-    fun `cancelamento dentro do Result da Brapi direta propaga sem ler o Room`() = runTest {
+    fun `cancelamento do repositorio propaga sem ler o Room`() = runTest {
         val cancellation = CancellationException("varredura cancelada")
 
-        val e = runCatching {
-            load({ throw IOException("sem rede") }, Result.failure(cancellation), saved)
-        }.exceptionOrNull()
+        val e = runCatching { load({ throw cancellation }, saved) }.exceptionOrNull()
 
         assertSame(cancellation, e)
         assertEquals(0, cacheCalls)
+    }
+
+    @Test
+    fun `cancelamento ao ler o Room vencido propaga no lugar da falha`() = runTest {
+        val cancellation = CancellationException("varredura cancelada")
+
+        val e = runCatching {
+            load({ throw IOException("sem rede") }) { throw cancellation }
+        }.exceptionOrNull()
+
+        assertSame(cancellation, e)
     }
 }

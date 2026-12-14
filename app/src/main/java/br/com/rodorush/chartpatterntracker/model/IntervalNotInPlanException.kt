@@ -4,8 +4,7 @@ import com.google.firebase.functions.FirebaseFunctionsException
 
 /**
  * O plano do token da Brapi não libera o tempo gráfico pedido, e a `updateCandlesticks`
- * devolveu a recusa. É uma recusa esperada ([CallRefusedException]); a Brapi direta
- * recusaria o mesmo intervalo.
+ * devolveu a recusa. É uma recusa esperada ([CallRefusedException]).
  *
  * @param cause a [FirebaseFunctionsException] original da chamada; `null` quando a recusa vem
  * de [RefusedPairs], que lembra o par já recusado e não chama a função de novo.

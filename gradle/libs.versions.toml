@@ -4,7 +4,6 @@ appcompat = "1.7.1"
 coilCompose = "2.7.0"
 coilSvg = "2.7.0"
 customlogs = "0.1.0"
-converterGson = "3.0.0"
 firebaseAnalyticsKtx = "22.5.0"
 firebaseAppcheckPlayintegrity = "18.0.0"
 firebaseAppcheckDebug = "18.0.0"
@@ -12,6 +11,7 @@ firebaseBom = "33.16.0"
 firebaseFirestoreKtx = "25.1.4"
 firebaseFunctionsKtx = "21.2.1"
 firebaseStorage = "21.0.2"
+gson = "2.13.1"
 koinAndroid = "4.1.0"
 koinAndroidxCompose = "4.1.0"
 kotlin = "2.2.10"
@@ -28,7 +28,6 @@ navigationCompose = "2.9.0"
 coreSplashscreen = "1.0.1"
 firebaseAuthKtx = "23.2.1"
 playServicesAuth = "21.3.0"
-retrofit = "3.0.0"
 roomCompiler = "2.7.2"
 roomRuntime = "2.7.2"
 googleServices = "4.4.3"
@@ -44,8 +43,8 @@ androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "roomRunt
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "roomRuntime" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coilCompose" }
 coil-svg = { module = "io.coil-kt:coil-svg", version.ref = "coilSvg" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 customlogs = { module = "io.github.rodorush:customlogs", version.ref = "customlogs" }
-converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "converterGson" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 firebase-analytics-ktx = { module = "com.google.firebase:firebase-analytics-ktx", version.ref = "firebaseAnalyticsKtx" }
 firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug", version.ref = "firebaseAppcheckDebug" }
@@ -74,7 +73,6 @@ firebase-auth-ktx = { group = "com.google.firebase", name = "firebase-auth-ktx",
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koinAndroid" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koinAndroidxCompose" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
-retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "roomCompiler" }
 
 [plugins]

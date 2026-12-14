@@ -5,11 +5,6 @@ import androidx.core.content.edit
 import br.com.rodorush.customlogs.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import br.com.rodorush.chartpatterntracker.BuildConfig
-import br.com.rodorush.chartpatterntracker.data.AlphaVantageDataSource
-import br.com.rodorush.chartpatterntracker.data.AssetDataSource
-import br.com.rodorush.chartpatterntracker.data.BrapiDataSource
-import br.com.rodorush.chartpatterntracker.data.MockDataSource
 import br.com.rodorush.chartpatterntracker.model.Candlestick
 import br.com.rodorush.chartpatterntracker.model.CallRefusedException
 import br.com.rodorush.chartpatterntracker.model.CandlestickRepository
@@ -125,9 +120,6 @@ class ChartViewModel(
     )
     val patternDisplayMode: StateFlow<PatternDisplayMode> = _patternDisplayMode
 
-    private val _currentSource = MutableStateFlow<AssetDataSource>(BrapiDataSource())
-    val currentSource: StateFlow<AssetDataSource> = _currentSource
-
     private val _error = MutableStateFlow<ChartError?>(null)
 
     /**
@@ -150,12 +142,6 @@ class ChartViewModel(
      */
     val isStale: StateFlow<Boolean> = _isStale
 
-    private val sources = mapOf(
-        "Brapi" to BrapiDataSource(),
-        "Mock" to MockDataSource(),
-        "AlphaVantage" to AlphaVantageDataSource()
-    )
-
     private val preferenceListener =
         SharedPreferences.OnSharedPreferenceChangeListener { sharedPrefs, key ->
             if (key == PREF_PATTERN_DISPLAY_MODE) {
@@ -173,13 +159,6 @@ class ChartViewModel(
 
     init {
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
-        val savedSource = preferences.getString("data_source", "Brapi") ?: "Brapi"
-        setDataSource(savedSource)
-        if (BuildConfig.BRAPI_TOKEN.isBlank()) {
-            Log.w(TAG, "BRAPI_TOKEN está vazio. Verifique BuildConfig.")
-        } else {
-            _currentSource.value.setApiKey(BuildConfig.BRAPI_TOKEN)
-        }
     }
 
     fun setPatternDisplayMode(mode: PatternDisplayMode) {
@@ -220,22 +199,6 @@ class ChartViewModel(
         val closed = closedCandles(series, timeframe, System.currentTimeMillis())
         Log.d(TAG, "Detecção em $ticker-$timeframe sobre ${closed.size} de ${series.size} velas")
         return repository.detectPatterns(patternIds, closed) to closed
-    }
-
-    fun setDataSource(sourceName: String) {
-        val newSource = sources[sourceName] ?: return
-        _currentSource.value = newSource
-        preferences.edit { putString("data_source", sourceName) }
-        Log.d(TAG, "Fonte de dados alterada para: $sourceName")
-    }
-
-    fun setApiKey(apiKey: String) {
-        if (apiKey.isBlank()) {
-            Log.w(TAG, "Tentativa de definir API key vazia")
-            return
-        }
-        _currentSource.value.setApiKey(apiKey)
-        Log.d(TAG, "API key definida com sucesso")
     }
 
     private data class FetchRequest(
@@ -286,14 +249,6 @@ class ChartViewModel(
                         ticker = ticker,
                         timeframe = interval,
                         fromRepository = { repository.fetchCandlesticks(ticker, interval, range) },
-                        fromBrapi = {
-                            Log.d(
-                                TAG,
-                                "Repositório falhou para $ticker-$interval; fonte direta: " +
-                                    _currentSource.value.javaClass.simpleName
-                            )
-                            _currentSource.value.getHistoricalData(ticker, range, interval)
-                        },
                         fromStaleCache = { repository.cachedCandlesticks(ticker, interval) }
                     )
                     Result.success(load)
@@ -374,15 +329,14 @@ class ChartViewModel(
      * lote, onde o ChartViewModel é compartilhado e qualquer mutação causaria contaminação
      * cruzada entre iterações ou com a tela de gráfico ativa.
      *
-     * A série vem de [loadSeries]: quando nem o repositório nem a fonte direta respondem, ou
-     * quando a função recusa o par, vale a série vencida do Room, e o resultado sai marcado como
-     * desatualizado. A detecção vê só as velas fechadas dela ([closedCandles]).
+     * A série vem de [loadSeries]: quando o repositório falha, inclusive quando a função recusa
+     * o par, vale a série vencida do Room, e o resultado sai marcado como desatualizado. A detecção vê só as velas fechadas dela ([closedCandles]).
      *
      * @return ocorrências por ID de padrão; sem nenhuma e com [ScreeningScan.emptySeries] quando
      * a série veio sem velas.
      * @throws CallRefusedException quando a função recusa o par, pelo plano do token da Brapi ou
-     * pela cota diária do usuário, e o Room não tem a série. A fonte direta não é tentada.
-     * @throws Exception quando nenhuma fonte, nem o Room vencido, entrega a série, para o
+     * pela cota diária do usuário, e o Room não tem a série.
+     * @throws Exception quando o repositório falha e o Room vencido não tem a série, para o
      * chamador distinguir falha de busca de ausência de padrão.
      */
     suspend fun runScreening(
@@ -398,10 +352,6 @@ class ChartViewModel(
             ticker = ticker,
             timeframe = interval,
             fromRepository = { repository.fetchCandlesticks(ticker, interval, range) },
-            fromBrapi = {
-                Log.d(TAG, "runScreening($ticker,$interval): repositório falhou, tentando a Brapi direta")
-                _currentSource.value.getHistoricalData(ticker, range, interval)
-            },
             fromStaleCache = { repository.cachedCandlesticks(ticker, interval) }
         )
         if (load.candles.isEmpty()) {

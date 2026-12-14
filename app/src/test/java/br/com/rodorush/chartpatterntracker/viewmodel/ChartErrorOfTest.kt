@@ -19,7 +19,6 @@ class ChartErrorOfTest {
 
     private suspend fun outcome(
         fromRepository: suspend () -> List<Candlestick>,
-        fromBrapi: Result<List<Candlestick>> = Result.failure(IOException("sem rede")),
         fromStaleCache: List<Candlestick> = emptyList()
     ): Result<SeriesLoad> = try {
         Result.success(
@@ -27,7 +26,6 @@ class ChartErrorOfTest {
                 ticker = "PETR4",
                 timeframe = "1d",
                 fromRepository = fromRepository,
-                fromBrapi = { fromBrapi },
                 fromStaleCache = { fromStaleCache }
             )
         )
@@ -78,7 +76,7 @@ class ChartErrorOfTest {
     }
 
     @Test
-    fun `nenhuma fonte e Room vazio e falha de busca`() = runTest {
+    fun `falha do repositorio sem Room e falha de busca`() = runTest {
         assertEquals(
             ChartError.FETCH_FAILED,
             chartErrorOf(outcome({ throw IOException("Unable to resolve host") }))

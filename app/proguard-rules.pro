@@ -22,10 +22,10 @@
 
 # Preserva número de linha nos stack traces do Crashlytics (release).
 -keepattributes SourceFile,LineNumberTable
-# Assinaturas genéricas e anotações — exigidas por Gson/Retrofit (ex.: List<HistoricalData>).
+# Assinaturas genéricas e anotações — exigidas pelo Gson (ex.: List<StockQuote>).
 -keepattributes Signature,*Annotation*,EnclosingMethod,InnerClasses
 
-# --- DTOs Gson da Brapi (Retrofit) — desserializados por reflexão (@SerializedName) ---
+# --- DTOs Gson da lista de ativos salva (AssetListCache) — lidos por reflexão, pelo nome dos campos ---
 -keep class br.com.rodorush.chartpatterntracker.api.** { *; }
 -keepclassmembers,allowobfuscation class * {
     @com.google.gson.annotations.SerializedName <fields>;
