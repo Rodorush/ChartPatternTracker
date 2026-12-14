@@ -14,7 +14,7 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. Brapi só pelo servidor (w4ZUHSfs) está em teste: o app não chama mais a Brapi, mas o `BRAPI_TOKEN` segue no `BuildConfig` até o item 2. Faltam, nesta ordem:
+C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. O app não chama mais a Brapi, mas o `BRAPI_TOKEN` segue no `BuildConfig` até o item 2. Faltam, nesta ordem:
 
 1. Teto diário global de chamadas da `updateCandlesticks` (Raka6kc3), que vem antes do item 2.
 2. Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS).
@@ -24,7 +24,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
-- **Build:** `test` (365 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 27 testes instrumentados passam no aparelho.
+- **Build:** `test` (352 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 27 testes instrumentados passam no aparelho.
 - **Chaves:** no `local.properties`, `BRAPI_TOKEN` e `WEB_CLIENT_ID` estão preenchidos, e o `WEB_CLIENT_ID` é o client OAuth do tipo Web do `google-services.json`. O `FIREBASE_APP_CHECK_DEBUG_TOKEN` segue `REPLACE_ME`. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase.
 - **Aparelho:** os testes rodam num Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo. Ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta. O tablet é o próprio aparelho com a densidade forçada (`adb shell wm density 280`, largura mínima de 617dp). Nenhum aparelho da bancada roda com página de 16 KB, e por isso os 16 KB são conferidos no pacote gerado.
 - **Pendente no aparelho:** a conta com senha e Google vinculados, e a exclusão e a troca de e-mail no aparelho sem bloqueio de tela. Os dois caminhos têm testes de unidade. O detalhe de cada verificação feita fica no PR e no cartão da entrega.
