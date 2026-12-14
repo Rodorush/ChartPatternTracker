@@ -136,8 +136,9 @@ async function findStaleInWindow(series, windowStart, candlesticks, fetchedAt) {
  * `PLAN_INTERVAL_REASON`, para o app tratar a recusa como esperada; os
  * demais erros saem como `internal` e contam na cota. O token da Brapi é o
  * da função, lido do segredo `BRAPI_TOKEN`; o `brapiToken` que um app antigo
- * ainda mande no payload é ignorado. O token nunca vai para o log: nem o payload, nem o
- * objeto de erro do axios, que carrega o token nos parâmetros da requisição.
+ * ainda mande no payload é ignorado. O token nunca vai para o log: nem o
+ * payload, nem o objeto de erro do axios, que carrega o token nos parâmetros
+ * da requisição.
  */
 exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
   if (!request.auth) {
