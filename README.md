@@ -23,7 +23,7 @@
 8. [Pré-requisitos](#pré-requisitos)
 9. [Configuração e instalação](#configuração-e-instalação)
 10. [Estrutura do repositório](#estrutura-do-repositório)
-11. [Cloud Function](#cloud-function)
+11. [Cloud Functions](#cloud-functions)
 12. [Internacionalização](#internacionalização)
 13. [Testes](#testes)
 14. [Identidade visual](#identidade-visual)
@@ -126,7 +126,6 @@ A varredura em três passos e o que ela devolve:
 
 ### Configurações
 - Modo de exibição de padrões (todos vs. apenas recentes). O "apenas recentes" mostra o padrão que termina na última vela fechada.
-- Seleção de fonte de dados (Brapi, Mock, AlphaVantage).
 - Persistência via `SharedPreferences`.
 
 ### Internacionalização
@@ -196,9 +195,8 @@ O projeto segue **MVVM + Clean Architecture**, com injeção de dependências vi
 │  │ LOCAL                │    │ REMOTO               │    │
 │  │ • Room (SQLite)      │    │ • Firestore          │    │
 │  │ • SharedPreferences  │    │ • Cloud Functions    │    │
-│  │                      │    │ • Brapi API          │    │
-│  │                      │    │ • AlphaVantage API   │    │
-│  │                      │    │ • Mock Data Source   │    │
+│  │                      │    │ • Brapi API (pelas   │    │
+│  │                      │    │   Cloud Functions)   │    │
 │  └──────────────────────┘    └──────────────────────┘    │
 └──────────────────────────────────────────────────────────┘
 ```
@@ -214,9 +212,7 @@ br.com.rodorush.chartpatterntracker/
 │                     CandlestickRepository, AppDatabase
 │   └── pattern/      PatternDetector, PatternDetectorRegistry,
 │                     <Padrão>Detector.kt (10 implementações)
-├── data/             AssetDataSource, BrapiDataSource,
-│                     AlphaVantageApi, MockDataSource
-├── api/              BrapiApiService, Brapi*Response
+├── api/              QuoteListResponse, StockQuote (lista de ativos)
 ├── ui/
 │   ├── screen/       Telas Compose (autenticação, main, screening, gráficos)
 │   ├── component/    Componentes reutilizáveis
@@ -224,7 +220,7 @@ br.com.rodorush.chartpatterntracker/
 ├── navigation/       NavigationRoutes, AppNavHost, AuthenticationNavHost
 ├── util/             CompositionsLocal, LoadPatternImage
 │   └── provider/     FirebaseAuthProvider, FirebasePatternProvider,
-│                     BrapiAssetsProvider, mock/
+│                     FirebaseAssetsProvider, mock/
 ├── di/               AppModule (Koin)
 └── ChartPatternApplication.kt
 ```
@@ -261,8 +257,7 @@ flowchart TD
 3. **Firestore remoto** — sincronização entre dispositivos.
 4. **Cloud Function `updateCandlesticks`** — busca dados frescos.
 5. **Brapi API** — fonte primária de OHLCV.
-6. **Brapi direta, pelo app** — quando a função falha. Não entra quando a função recusa o par pelo plano do token ou pela cota diária do usuário.
-7. **Room vencido** — último recurso, quando nenhuma fonte responde (sem rede, função fora do ar), quando a função recusa o par pelo plano ou pela cota, ou quando a busca de um par passa do tempo limite da varredura. Na recusa, o Room já tem o que a leitura do Firestore trouxe. A série que perdeu a validade ainda é servida, e a tela de resultados e o gráfico avisam que ela pode estar desatualizada. A cadeia de fontes está em `viewmodel/SeriesLoader.kt`.
+6. **Room vencido** — último recurso, quando nenhuma fonte responde (sem rede, função fora do ar), quando a função recusa o par pelo plano ou pela cota, ou quando a busca de um par passa do tempo limite da varredura. Na recusa, o Room já tem o que a leitura do Firestore trouxe. A série que perdeu a validade ainda é servida, e a tela de resultados e o gráfico avisam que ela pode estar desatualizada. A cadeia de fontes está em `viewmodel/SeriesLoader.kt`.
 
 A série em cache vale enquanto cumprir duas condições, decididas em `model/CandleFreshness.kt`:
 
@@ -271,13 +266,13 @@ A série em cache vale enquanto cumprir duas condições, decididas em `model/Ca
 
 Durante o pregão, a série lida nele vale também por um intervalo de releitura, mesmo sem a vela nova: a duração da vela no intradiário, com mínimo de 15 min, e 15 min no `1d`, no `1wk` e no `1mo`. Assim a função não é chamada em toda busca do par cuja leitura não trouxe a vela do dia: a Brapi publica a vela diária cerca de 1h10 depois da abertura, e o ativo sem negócio não ganha vela. No intradiário, a vela do dia não basta: passado o intervalo, a série é buscada de novo e ganha as velas novas. Cada releitura desconta 1 da cota diária de 300 chamadas: quem busca o mesmo par sem parar, das 10:00 às 19:00, gasta nele até 9 chamadas no 1h e até 36 no 15m ou menos, e também no `1d`, no `1wk` e no `1mo` do ativo que passa o dia sem negócio. O `1d`, o `1wk` e o `1mo` ficam com a vela do período, em formação, até o fechamento, e a detecção de padrões não a considera. Para o app, o pregão vai da abertura às 19:00, então entre o fim da negociação e as 19:00 o intradiário ainda é relido a cada intervalo. O intervalo conta do instante da leitura, que é a hora do servidor da função. Para que, durante o pregão, ele não dependa do relógio do aparelho estar certo, o app também lembra, enquanto está aberto, a hora da última chamada que trouxe velas de cada par, no relógio do aparelho (`model/RecentCalls.kt`).
 
-A série que a Cloud Function devolve sem velas não entra em nenhuma camada. É a do ativo sem negócios no período e a do par cujos itens a Brapi manda sem preço, que a função descarta, como o `open: null` de todos os itens do `1d` e do `1wk` de alguns ETFs de renda fixa. O app lembra o par enquanto está aberto e não chama a função de novo até o próximo fechamento (`model/EmptyPairs.kt`). A Brapi direta também não é consultada, porque repetiria a mesma consulta.
+A série que a Cloud Function devolve sem velas não entra em nenhuma camada. É a do ativo sem negócios no período e a do par cujos itens a Brapi manda sem preço, que a função descarta, como o `open: null` de todos os itens do `1d` e do `1wk` de alguns ETFs de renda fixa. O app lembra o par enquanto está aberto e não chama a função de novo até o próximo fechamento (`model/EmptyPairs.kt`).
 
 A resposta substitui, no Firestore e no Room, o trecho da série que cobre: a vela de mesmo horário é regravada, e a que não veio de novo sai. É o caso da vela transitória que a Brapi põe no fim dos intradiários no range de 3 meses, o que a função pede, com o horário da última cotação, os quatro preços iguais e volume 0: durante o pregão, fora da hora cheia (como 12:35 no 1h); depois do fechamento, às 17:00, com o preço de fechamento. Durante o pregão, ela some já da resposta seguinte; a das 17:00, no pregão seguinte. Sem a substituição, cada releitura deixaria uma dessas velas no meio da série. A resposta da função cobre a janela inteira, e o app consulta o Firestore a partir de uma duração de vela antes da última que já tem: no intradiário, a última é a transitória, e a vela em formação, que precisa ser regravada, fica antes dela. Para saber o que apagar, a função lê os documentos da janela, uma leitura por documento a cada chamada (`functions/candles.js`, `CandlestickDao.replaceFrom`).
 
 O instante da leitura na Brapi acompanha a vela nas duas camadas: `fetchedAt` no documento do Firestore e `lastUpdated` na linha do Room. O calendário de pregões e a hora do fechamento estão em `model/B3Calendar.kt`.
 
-A lista de ativos da seleção vem do `/quote/list` da Brapi, e a última carga fica num arquivo do aparelho (`brapi_quote_list.json`, em `filesDir`). A Brapi entrega a lista em páginas de até 2.000 ativos, e o app pede todas, em ordem de nome, porque a ordem padrão, por volume, muda durante o pregão e faz um ativo trocar de página entre uma chamada e outra. A lista que para antes da última página não substitui a salva: a página depois da primeira que falha, que vem sem `stocks` ou vazia com `hasNextPage`, ou mais de 10 páginas. O papel e o seu fracionário têm o mesmo nome, e a Brapi não garante a ordem entre eles, então um deles pode faltar na virada da página. Essa lista é gravada assim mesmo, e o app registra um aviso no Crashlytics quando ela fica menor que o `totalCount` da Brapi. Sem rede, a seleção de ativos abre com essa lista, e a varredura segue pelas camadas acima. A tela de cotações não usa a cópia, para não mostrar preço velho como atual. O código está em `util/provider/BrapiAssetsProvider.kt`.
+A lista de ativos da seleção e das cotações vem da Cloud Function `listAssets`, que junta as páginas do `/quote/list` da Brapi (ver [Cloud Functions](#cloud-functions)), e a última carga fica num arquivo do aparelho (`brapi_quote_list.json`, em `filesDir`). A lista que a função marca como incompleta não substitui a salva. Sem rede, a seleção de ativos abre com essa lista, e a varredura segue pelas camadas acima. A tela de cotações não usa a cópia, para não mostrar preço velho como atual. O código está em `util/provider/FirebaseAssetsProvider.kt`.
 
 A lista de padrões da seleção, a Descrição do Padrão e o nome do padrão no gráfico leem primeiro a cópia local do Firestore e abrem com ela, também sem rede. A leitura no servidor só atualiza a cópia para a próxima vez, então a edição de um documento de `candlestick_patterns` aparece na entrada seguinte. A lista usa a cópia só quando ela traz todos os padrões do `PatternDetectorRegistry`: a cópia parcial e a de antes de uma versão com padrão novo esperam o servidor, como a falta de cópia no aparelho. O código está em `util/provider/FirebasePatternProvider.kt`.
 
@@ -325,8 +320,7 @@ A lista de padrões da seleção, a Descrição do Padrão e o nome do padrão n
 
 | Biblioteca | Versão |
 |------------|--------|
-| Retrofit | 3.0.0 |
-| Gson Converter | 3.0.0 |
+| Gson | 2.13.1 |
 | Room (Runtime + KTX + Compiler) | 2.7.2 |
 | Play Services Auth | 21.3.0 |
 
@@ -395,10 +389,10 @@ npm ci
 firebase login
 firebase functions:secrets:set BRAPI_TOKEN
 firebase deploy --only firestore
-firebase deploy --only functions:updateCandlesticks
+firebase deploy --only functions
 ```
 
-O `functions:secrets:set` grava no Secret Manager o token da Brapi que a função usa e pede o valor no terminal. Basta uma vez por projeto Firebase; para trocar o token, rode de novo e reimplante a função. O Firestore vai antes da função: as regras escondem do cliente a cota de chamadas que a função grava (ver [Cloud Function](#cloud-function)).
+O `functions:secrets:set` grava no Secret Manager o token da Brapi que as funções usam e pede o valor no terminal. Basta uma vez por projeto Firebase; para trocar o token, rode de novo e reimplante as funções. O Firestore vai antes das funções: as regras escondem do cliente a cota de chamadas que a `updateCandlesticks` grava (ver [Cloud Functions](#cloud-functions)).
 
 > O `firebase.json` declara Hosting, função, regras e índices do Firestore e regras do Storage. Use sempre `--only`: um `firebase deploy` puro publica tudo de uma vez.
 
@@ -430,11 +424,12 @@ ChartPatternTracker/
 │   ├── build.gradle.kts
 │   └── google-services.json      (não versionado)
 ├── functions/                    Firebase Cloud Functions (Node.js)
-│   ├── index.js                  Ponto de entrada, exporta a função
+│   ├── index.js                  Ponto de entrada, exporta as funções
 │   ├── updateCandlesticks.js
+│   ├── listAssets.js
 │   ├── package.json
 │   └── package-lock.json
-├── firebase.json                 Hosting, função e regras
+├── firebase.json                 Hosting, funções e regras
 ├── firestore.rules               Regras do Firestore
 ├── storage.rules                 Regras do Storage
 ├── gradle/
@@ -452,21 +447,34 @@ ChartPatternTracker/
 
 ---
 
-## Cloud Function
+## Cloud Functions
 
-O backend serverless mora em `functions/`, com runtime `nodejs22`. O ponto de entrada é `functions/index.js`, que exporta a função definida em `functions/updateCandlesticks.js`. É uma função **callable** de 2ª geração (`onCall` de `firebase-functions/v2/https`) chamada por `CandlestickRepository.callUpdateCandlesticks()` quando os dados locais ou no Firestore estão ausentes ou desatualizados. Roda com no máximo 5 instâncias simultâneas (`maxInstances`).
+O backend serverless mora em `functions/`, com runtime `nodejs22`. O ponto de entrada é `functions/index.js`, que exporta as duas funções, `updateCandlesticks` e `listAssets`. As duas são **callable** de 2ª geração (`onCall` de `firebase-functions/v2/https`), rodam com no máximo 5 instâncias simultâneas (`maxInstances`) e são o único caminho do app até a Brapi. O token da Brapi é o das funções, no segredo `BRAPI_TOKEN` do Secret Manager (`functions/secrets.js`).
+
+### updateCandlesticks
+
+Chamada por `CandlestickRepository.callUpdateCandlesticks()` quando os dados locais ou no Firestore estão ausentes ou desatualizados.
 
 **Comportamento:**
 
 1. Só atende usuário logado; chamada sem login recebe `unauthenticated`.
 2. Recebe `ticker` e `timeframe` do cliente e valida os dois (`functions/validation.js`): ticker com 4 a 10 letras maiúsculas ou dígitos e intervalo da mesma lista de `TimeframeItem`. O que foge disso recebe `invalid-argument`. Outros campos do payload são ignorados, como o `brapiToken` que versões antigas do app mandavam.
-3. Conta a chamada na cota diária do usuário (`functions/rateLimit.js`): 300 chamadas por dia, em UTC, guardadas em `rate_limits/{uid}`. Acima disso, recebe `resource-exhausted` antes de qualquer chamada à Brapi, com `details.reason = "daily-quota"` e `details.retryAfterMs`, os ms até a meia-noite UTC. O app mostra a série que tem no Room, com o que a leitura do Firestore trouxe, marcada como desatualizada, sem buscar direto na Brapi e sem registrar erro no Crashlytics. Sem série, o gráfico avisa que o limite diário foi atingido. Até o prazo acabar, contado no relógio do aparelho, o app não chama mais a função para nenhum par enquanto a mesma conta estiver logada (`model/ExhaustedQuota.kt`); o Firestore segue sendo lido, porque outro usuário pode ter atualizado a série. A chamada conta antes da consulta, então a que falha na Brapi também gasta cota, menos a recusa por plano do item 4, que a função devolve até 100 vezes por dia por usuário. O teto existe porque cada recusa passa pela Brapi com o token da função: passado ele, a recusa conta como as demais falhas.
-4. Consulta `https://brapi.dev/api/quote/{ticker}?range=3mo&interval={timeframe}&token=...` com o token da própria função, lido do segredo `BRAPI_TOKEN` no Secret Manager (`defineSecret`). Se a Brapi recusa o intervalo porque o plano do token não o libera (400 com `code: "INVALID_INTERVAL"` e `details.feature: "__historical_interval__"`, ver `functions/brapiError.js`), devolve a chamada à cota do usuário, até o teto do item 3, e responde `failed-precondition` com `details.reason = "plan-interval"`. Se a devolução falha, a recusa segue para o app do mesmo jeito, e a chamada fica gasta. O app mostra a série do par que tem no Room, com o que a leitura do Firestore trouxe, marcada como desatualizada, ou, sem série, marca o par como falha. Não busca direto na Brapi nem registra erro no Crashlytics, e até ser fechado não chama mais a função nem lê o Firestore para esse par (`model/RefusedPairs.kt`). Os demais erros da Brapi saem como `internal`.
-5. Transforma os dados em objetos `{time, open, high, low, close, volume, fetchedAt}` (`functions/candles.js`). `fetchedAt` é o instante da consulta à Brapi, em ms epoch, igual em todas as velas da chamada. Item sem data válida ou sem um dos quatro preços não é vela: fica fora da gravação e da resposta, e o descarte vai para o log como aviso. A Brapi direta, no app, descarta o mesmo item (`data/BrapiDataSource.kt`).
+3. Conta a chamada na cota diária do usuário (`functions/rateLimit.js`): 300 chamadas por dia, em UTC, guardadas em `rate_limits/{uid}`. Acima disso, recebe `resource-exhausted` antes de qualquer chamada à Brapi, com `details.reason = "daily-quota"` e `details.retryAfterMs`, os ms até a meia-noite UTC. O app mostra a série que tem no Room, com o que a leitura do Firestore trouxe, marcada como desatualizada, sem registrar erro no Crashlytics. Sem série, o gráfico avisa que o limite diário foi atingido. Até o prazo acabar, contado no relógio do aparelho, o app não chama mais a função para nenhum par enquanto a mesma conta estiver logada (`model/ExhaustedQuota.kt`); o Firestore segue sendo lido, porque outro usuário pode ter atualizado a série. A chamada conta antes da consulta, então a que falha na Brapi também gasta cota, menos a recusa por plano do item 4, que a função devolve até 100 vezes por dia por usuário. O teto existe porque cada recusa passa pela Brapi com o token da função: passado ele, a recusa conta como as demais falhas.
+4. Consulta `https://brapi.dev/api/quote/{ticker}?range=3mo&interval={timeframe}&token=...` com o token do segredo `BRAPI_TOKEN`. Se a Brapi recusa o intervalo porque o plano do token não o libera (400 com `code: "INVALID_INTERVAL"` e `details.feature: "__historical_interval__"`, ver `functions/brapiError.js`), devolve a chamada à cota do usuário, até o teto do item 3, e responde `failed-precondition` com `details.reason = "plan-interval"`. Se a devolução falha, a recusa segue para o app do mesmo jeito, e a chamada fica gasta. O app mostra a série do par que tem no Room, com o que a leitura do Firestore trouxe, marcada como desatualizada, ou, sem série, marca o par como falha. Não registra erro no Crashlytics, e até ser fechado não chama mais a função nem lê o Firestore para esse par (`model/RefusedPairs.kt`). Os demais erros da Brapi saem como `internal`.
+5. Transforma os dados em objetos `{time, open, high, low, close, volume, fetchedAt}` (`functions/candles.js`). `fetchedAt` é o instante da consulta à Brapi, em ms epoch, igual em todas as velas da chamada. Item sem data válida ou sem um dos quatro preços não é vela: fica fora da gravação e da resposta, e o descarte vai para o log como aviso.
 6. Persiste em `candlesticks/{ticker}/{timeframe}` no Firestore via batch, regravando os 3 meses. Assim, só a vela do período em andamento na consulta pode estar parcial (no intradiário, a penúltima, porque a última é a transitória), e o `fetchedAt` diz ao app se ela foi lida antes do fechamento. O documento da janela que a chamada não grava de novo sai, inclusive o do horário cujo item veio sem preço.
 7. Retorna o array para o app, que então salva no Room.
 
 O token da Brapi não vai para o log em nenhum nível: a função não registra o payload nem o objeto de erro do axios, que carrega o token nos parâmetros da requisição.
+
+### listAssets
+
+Chamada por `FirebaseAssetsProvider` para a seleção de ativos e a tela de cotações. Devolve `{stocks, complete}`, cada ativo com `stock`, `name`, `close`, `change` e `logo`.
+
+1. Só atende usuário logado; chamada sem login recebe `unauthenticated`. O payload é ignorado.
+2. Busca todas as páginas do `/quote/list` da Brapi, de até 2.000 ativos, em ordem de nome, porque a ordem padrão, por volume, muda durante o pregão e faz um ativo trocar de página entre uma chamada e outra. Tira a entrada sem ticker e o ticker repetido (`functions/quoteList.js`). O token vai no cabeçalho `Authorization` e não entra no log.
+3. A lista que para antes da última página sai com `complete: false`: a página depois da primeira que falha, que vem sem `stocks` ou vazia com `hasNextPage`, ou mais de 10 páginas. O papel e o seu fracionário têm o mesmo nome, e a Brapi não garante a ordem entre eles, então um deles pode faltar na virada da página: essa lista sai completa, com um aviso no log quando fica menor que o `totalCount` da Brapi. A falha da primeira página sai como `internal`.
+4. A instância guarda a lista completa por 5 minutos, e as chamadas simultâneas dividem uma só busca. A lista incompleta e a falha não ficam guardadas. Como o prazo limita as consultas à Brapi, a `listAssets` não conta na cota diária da `updateCandlesticks`.
 
 **Testes e lint** (na pasta `functions/`):
 
@@ -480,12 +488,12 @@ npm run lint
 
 ```bash
 firebase deploy --only firestore
-firebase deploy --only functions:updateCandlesticks
+firebase deploy --only functions
 ```
 
 O Firestore vai primeiro, nesta ordem, porque a regra que esconde `rate_limits` do cliente precisa estar no ar antes de a função gravar ali. O mesmo deploy aplica o `firestore.indexes.json`, que liga a política de TTL no campo `expireAt` de `rate_limits`. O campo guarda a meia-noite UTC seguinte, e o Firestore apaga o documento depois que o dia acaba.
 
-O deploy da função roda antes o lint e os testes de `functions/` (`predeploy` do `firebase.json`) e para sem publicar se um deles falha. Os dois usam as dependências instaladas pelo `npm ci`, que precisa ter rodado antes do deploy.
+O deploy das funções roda antes o lint e os testes de `functions/` (`predeploy` do `firebase.json`) e para sem publicar se um deles falha. Os dois usam as dependências instaladas pelo `npm ci`, que precisa ter rodado antes do deploy.
 
 ---
 
@@ -564,7 +572,7 @@ O app segue instalado depois, com a sessão e o cache. O Compose Test sincroniza
 - **Firebase App Check** está integrado ao app (Play Integrity em release, Debug Provider em desenvolvimento).
 - **Tokens sensíveis** (Brapi, WebClientId) ficam em `local.properties`, **fora do versionamento**.
 - **Regras do Firestore e do Storage** (`firestore.rules` e `storage.rules`) exigem login para ler e bloqueiam toda escrita pelo cliente. No Firestore, a leitura vale só para `candlesticks` e `candlestick_patterns`. Quem grava é a Cloud Function, pelo Admin SDK.
-- **Transporte HTTPS** automático via Firebase e Retrofit.
+- **Transporte HTTPS** automático via Firebase.
 - **Dados coletados**, conforme a [Política de Privacidade](https://chartpatterntracker.web.app/privacy): e-mail e nome de exibição, provedor de login, relatórios de falha (Crashlytics), métricas de uso (Analytics) e identificadores de integridade (App Check). Cotações e candles em cache ficam só no aparelho (Room).
 
 > **LGPD:** o usuário exclui a própria conta no app, em Configurações → Perfil → Excluir conta. Quem não consegue acessar o app pede a exclusão pelo e-mail de contato. Detalhes em [Exclusão de dados](https://chartpatterntracker.web.app/privacy#data-deletion).

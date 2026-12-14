@@ -24,7 +24,7 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 - DI: `di/AppModule.kt`, que também cria o único banco Room (`chart_pattern_db`)
 - Providers (CompositionLocal — em rota para Koin via REFACT-05): `util/provider/`
 - Strings i18n: `app/src/main/res/values{,-pt-rBR,-en-rUS,-es-rES}/strings.xml`
-- Cloud Function: `functions/updateCandlesticks.js`, exportada por `functions/index.js`
+- Cloud Functions: `functions/updateCandlesticks.js` (velas) e `functions/listAssets.js` (lista de ativos), exportadas por `functions/index.js`. São o único caminho do app até a Brapi
 - Regras do Firestore e do Storage: `firestore.rules` e `storage.rules`, declaradas no `firebase.json`
 
 ## Convenções deste repositório
@@ -61,7 +61,7 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 ## Não faça (regras endurecidas após auditoria de qualidade v1.0 → v1.1)
 
 - **Nunca logar `BuildConfig.BRAPI_TOKEN`** ou maps/objetos que contenham o token. Já houve vazamento via `Log.d` em `CandlestickRepository`; a regra existe para não acontecer de novo. A CustomLogs em release silencia `DEBUG`/`VERBOSE` no logcat, mas isso é defesa em profundidade — `WARN`/`ERROR` continuam indo pro Crashlytics, então o token nunca pode aparecer em log de qualquer nível.
-- **Nunca instanciar `Retrofit.Builder()` ou `FirebaseFirestore.getInstance()` dentro de Composables.** I/O fica no ViewModel/Repository. `REFACT-02` e `REFACT-04` ainda em aberto, mas a regra **já vale para código novo**.
+- **Nunca instanciar cliente de rede (como `Retrofit.Builder()`) ou `FirebaseFirestore.getInstance()` dentro de Composables.** I/O fica no ViewModel/Repository. `REFACT-04` ainda em aberto, mas a regra **já vale para código novo**.
 - **Nunca usar `as` sem `?`** em payload de rede ou Firestore. Use `as?` + `filterIsInstance` ou desserialize com cuidado.
 - **Nunca usar `!!`** quando `?.let { }`, `as?` ou `requireNotNull(...)` resolvem. `!!` em UI Compose é especialmente arriscado por causa de recomposição.
 - **Não chamar `chartViewModel.fetchData` em loop**: cada chamada cancela a busca anterior ainda em curso e só a última publica o resultado, então o loop perde os pares do meio. Para screening em lote use `chartViewModel.runScreening(...)` que é `suspend` e retorna direto.
