@@ -11,7 +11,8 @@ import br.com.rodorush.customlogs.Log
  * varredura chamaria a função a cada par até o fim. O prazo é o que a função manda na recusa, em
  * duração ([retryAfterOf]), contado aqui a partir da busca que a recebeu. Vale para todos os
  * pares, porque a cota é do usuário, e só para ele: quem entra com outra conta no mesmo processo
- * volta a chamar a função.
+ * volta a chamar a função. A recusa pelo teto diário comum a todos chega igual e é lembrada do
+ * mesmo jeito: o teto também vira à meia-noite UTC.
  */
 internal class ExhaustedQuota {
     private data class Exhaustion(val user: String?, val until: Long)

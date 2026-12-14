@@ -3,8 +3,10 @@ package br.com.rodorush.chartpatterntracker.model
 import com.google.firebase.functions.FirebaseFunctionsException
 
 /**
- * A cota diária de chamadas do usuário à `updateCandlesticks` acabou, e a função recusou a
- * chamada antes de ir à Brapi. É uma recusa esperada ([CallRefusedException]).
+ * A cota diária de chamadas do usuário à `updateCandlesticks` acabou, ou o teto diário de
+ * consultas à Brapi, comum a todos os usuários, e a função recusou a chamada antes de ir à Brapi.
+ * As duas recusas chegam iguais e viram à meia-noite UTC. É uma recusa esperada
+ * ([CallRefusedException]).
  *
  * @param retryAfterMs ms até a cota virar, como a função os mandou ([retryAfterOf]). `null`
  * quando a resposta não traz prazo válido e quando a recusa vem de [ExhaustedQuota], que lembra
@@ -18,8 +20,8 @@ class DailyQuotaExceededException(
 ) : CallRefusedException("Cota diária da updateCandlesticks esgotada", cause)
 
 /**
- * Valor de `details.reason` que a `updateCandlesticks` manda na recusa por cota. É o mesmo
- * `DAILY_QUOTA_REASON` de `functions/rateLimit.js`.
+ * Valor de `details.reason` que a `updateCandlesticks` e a `listAssets` mandam na recusa por cota
+ * ou pelo teto diário. É o mesmo `DAILY_QUOTA_REASON` de `functions/rateLimit.js`.
  */
 internal const val DAILY_QUOTA_REASON = "daily-quota"
 
@@ -27,7 +29,7 @@ internal const val DAILY_QUOTA_REASON = "daily-quota"
 private const val MAX_RETRY_AFTER_MS = 24L * 60 * 60 * 1000
 
 /**
- * Diz se o erro da `updateCandlesticks` é a recusa por cota diária esgotada: código
+ * Diz se o erro da função é a recusa por cota diária ou teto diário esgotado: código
  * `RESOURCE_EXHAUSTED` com `details.reason` igual a [DAILY_QUOTA_REASON]. Sem o motivo, o
  * `RESOURCE_EXHAUSTED` é outra falha, como a sobrecarga da função, e não para as chamadas até
  * a cota virar.

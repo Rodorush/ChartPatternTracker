@@ -3,8 +3,10 @@ package br.com.rodorush.chartpatterntracker.util.provider
 import br.com.rodorush.chartpatterntracker.api.StockQuote
 import br.com.rodorush.chartpatterntracker.model.AssetItem
 import br.com.rodorush.chartpatterntracker.model.cancellationAsFailure
+import br.com.rodorush.chartpatterntracker.model.isDailyQuotaExceeded
 import br.com.rodorush.chartpatterntracker.util.provider.interfaces.AssetsProvider
 import br.com.rodorush.customlogs.Log
+import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.ktx.functions
 import com.google.firebase.ktx.Firebase
 import kotlinx.coroutines.CancellationException
@@ -33,6 +35,7 @@ class FirebaseAssetsProvider internal constructor(
 
     /**
      * @throws IncompleteQuoteListException quando a função devolve a lista incompleta.
+     * @throws QuoteListRefusedException quando a função recusa a lista pelo teto diário.
      * @throws IllegalStateException quando a resposta não traz a lista
      * ([parseListAssetsResponse]) ou quando a Task do Firebase é cancelada com a coroutine ativa.
      */
@@ -41,6 +44,9 @@ class FirebaseAssetsProvider internal constructor(
             Firebase.functions.getHttpsCallable("listAssets").call().await()
         } catch (e: CancellationException) {
             throw cancellationAsFailure(e)
+        } catch (e: FirebaseFunctionsException) {
+            if (isDailyQuotaExceeded(e.code.name, e.details)) throw QuoteListRefusedException(e)
+            throw e
         }
         return parseListAssetsResponse(result.data)
     }
@@ -86,6 +92,14 @@ internal class IncompleteQuoteListException(
 ) : Exception(message, cause)
 
 /**
+ * A `listAssets` recusou a lista porque o teto diário de consultas à Brapi, comum a ela e à
+ * `updateCandlesticks`, acabou. É recusa esperada, como a da `updateCandlesticks` pelo mesmo teto.
+ */
+internal class QuoteListRefusedException(
+    cause: Exception? = null
+) : Exception("listAssets recusada pelo teto diário de consultas à Brapi", cause)
+
+/**
  * Lista de ativos do servidor, com a última carga como reserva.
  *
  * A lista do servidor, quando chega com algum ativo, substitui a salva no [cache]. Se ela falha
@@ -95,6 +109,9 @@ internal class IncompleteQuoteListException(
  * Quando a lista vem incompleta ([IncompleteQuoteListException]), nada é gravado, para não
  * trocar a lista salva inteira por uma menor. A tela recebe a salva quando [useLastLoad] permite
  * e ela existe; senão, a incompleta.
+ *
+ * A falha do servidor chega ao Crashlytics, menos a recusa pelo teto diário
+ * ([QuoteListRefusedException]), que é esperada e fica só no log.
  *
  * @param useLastLoad `false` para a tela que mostra o preço como atual: sem o servidor, a lista
  * volta vazia em vez de trazer os preços da última carga.
@@ -122,6 +139,9 @@ internal suspend fun loadQuoteList(
     val saved = if (useLastLoad) cache.load().withTicker() else emptyList()
     val partial = (failure as? IncompleteQuoteListException)?.partial.orEmpty().withTicker()
     when {
+        // Sem a exceção: a recusa pelo teto é esperada e não vira evento no Crashlytics.
+        failure is QuoteListRefusedException ->
+            Log.w(TAG, "listAssets recusada pelo teto diário; servida a última carga (${saved.size} ativos)")
         // Com a exceção, a falha do servidor segue chegando ao Crashlytics: sem ela, a função
         // fora do ar ficaria escondida enquanto houvesse lista salva.
         saved.isNotEmpty() && failure is IncompleteQuoteListException ->
