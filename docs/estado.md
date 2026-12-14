@@ -15,11 +15,10 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. Faltam, nesta ordem:
 
-1. Recusa por cota e recusa por plano sem perder as velas do Room e do Firestore (6fYf5ieF e 8HTOsIM3), em teste.
-2. Brapi só pelo servidor (w4ZUHSfs). O app ainda chama a Brapi direto no fallback de velas (`data/BrapiDataSource.kt`) e na lista de ativos (`util/provider/BrapiAssetsProvider.kt`).
-3. Teto diário global de chamadas da `updateCandlesticks` (Raka6kc3), que vem antes do item 4.
-4. Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS).
-5. Ajuste do App Check por tipo de build (UnKPJLek), que não depende dos demais.
+1. Brapi só pelo servidor (w4ZUHSfs). O app ainda chama a Brapi direto no fallback de velas (`data/BrapiDataSource.kt`) e na lista de ativos (`util/provider/BrapiAssetsProvider.kt`).
+2. Teto diário global de chamadas da `updateCandlesticks` (Raka6kc3), que vem antes do item 3.
+3. Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS).
+4. Ajuste do App Check por tipo de build (UnKPJLek), que não depende dos demais.
 
 Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
@@ -36,7 +35,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Brapi só pelo servidor (w4ZUHSfs), o item 2 da lista do ciclo, depois do OK do item 1. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Brapi só pelo servidor (w4ZUHSfs), o primeiro da lista do ciclo. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
