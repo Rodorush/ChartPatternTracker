@@ -1,6 +1,7 @@
 package br.com.rodorush.chartpatterntracker.viewmodel
 
 import br.com.rodorush.chartpatterntracker.model.Candlestick
+import br.com.rodorush.chartpatterntracker.model.DailyQuotaExceededException
 import br.com.rodorush.chartpatterntracker.model.IntervalNotInPlanException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -57,6 +58,23 @@ class ChartErrorOfTest {
         val refused = outcome({ throw IntervalNotInPlanException("WEGE3", "1h", null) })
 
         assertEquals(ChartError.NOT_IN_PLAN, chartErrorOf(refused))
+    }
+
+    @Test
+    fun `recusa por cota e limite diario`() = runTest {
+        val refused = outcome({ throw DailyQuotaExceededException(null, null) })
+
+        assertEquals(ChartError.QUOTA_EXCEEDED, chartErrorOf(refused))
+    }
+
+    @Test
+    fun `recusa com serie no Room nao tem erro`() = runTest {
+        // A série sai com o aviso de dados desatualizados.
+        val plan = outcome({ throw IntervalNotInPlanException("WEGE3", "1h", null) }, fromStaleCache = candles)
+        val quota = outcome({ throw DailyQuotaExceededException(null, null) }, fromStaleCache = candles)
+
+        assertNull(chartErrorOf(plan))
+        assertNull(chartErrorOf(quota))
     }
 
     @Test

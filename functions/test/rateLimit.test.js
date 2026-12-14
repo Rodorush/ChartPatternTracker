@@ -3,9 +3,11 @@ const assert = require("node:assert/strict");
 const {
   DAILY_CALL_LIMIT,
   DAILY_REFUND_LIMIT,
+  DAILY_QUOTA_REASON,
   utcDay,
   consumeQuota,
   refundQuota,
+  quotaRefusalDetails,
 } = require("../rateLimit");
 
 const NOW = new Date("2026-11-15T13:45:00Z");
@@ -138,4 +140,22 @@ test("sem contagem a devolver, a devolução não muda nada", () => {
   for (const state of nothing) {
     assert.equal(refundQuota(state, "2026-11-15"), null, JSON.stringify(state));
   }
+});
+
+test("a recusa por cota manda o motivo e o prazo até a meia-noite UTC", () => {
+  assert.deepEqual(quotaRefusalDetails(NOW), {
+    reason: DAILY_QUOTA_REASON,
+    retryAfterMs: NEXT_MIDNIGHT.getTime() - NOW.getTime(),
+  });
+});
+
+test("o prazo da recusa vai de 24 h na virada a 1 min antes dela", () => {
+  const midnight = quotaRefusalDetails(new Date("2026-11-15T00:00:00Z"));
+  assert.equal(midnight.retryAfterMs, 24 * 60 * 60 * 1000);
+  const lastMinute = quotaRefusalDetails(new Date("2026-11-15T23:59:00Z"));
+  assert.equal(lastMinute.retryAfterMs, 60 * 1000);
+});
+
+test("o motivo da recusa por cota é o que o app compara", () => {
+  assert.equal(DAILY_QUOTA_REASON, "daily-quota");
 });

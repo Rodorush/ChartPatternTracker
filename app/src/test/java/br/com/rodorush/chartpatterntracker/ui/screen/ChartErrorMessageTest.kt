@@ -15,6 +15,7 @@ class ChartErrorMessageTest {
     fun `cada erro sai no seu texto`() {
         assertEquals(R.string.chart_error_no_candles, chartErrorMessage(ChartError.NO_CANDLES))
         assertEquals(R.string.chart_error_not_in_plan, chartErrorMessage(ChartError.NOT_IN_PLAN))
+        assertEquals(R.string.chart_error_quota_exceeded, chartErrorMessage(ChartError.QUOTA_EXCEEDED))
         assertEquals(R.string.chart_error_fetch_failed, chartErrorMessage(ChartError.FETCH_FAILED))
     }
 

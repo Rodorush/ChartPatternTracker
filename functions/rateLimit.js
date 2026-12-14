@@ -10,8 +10,8 @@
  * que falha na Brapi também gasta cota. A exceção é a recusa do tempo fora
  * do plano do token, que a função devolve até `DAILY_REFUND_LIMIT`
  * (`refundQuota`): ela nunca chega ao Firestore e se repetiria a cada
- * abertura do app. Quem passa do limite continua com dados, porque o app
- * busca direto na Brapi quando a função recusa.
+ * abertura do app. Quem passa do limite recebe a recusa com o prazo até a
+ * cota virar (`quotaRefusalDetails`) e fica com as velas que o app já tem.
  */
 const DAILY_CALL_LIMIT = 300;
 
@@ -23,6 +23,12 @@ const DAILY_CALL_LIMIT = 300;
  * de consultas à Brapi por dia.
  */
 const DAILY_REFUND_LIMIT = 100;
+
+/**
+ * Valor de `details.reason` no `HttpsError` da recusa por cota. O app
+ * compara com a mesma constante em `DailyQuota.kt`.
+ */
+const DAILY_QUOTA_REASON = "daily-quota";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -109,10 +115,30 @@ function refundQuota(state, day, limit = DAILY_REFUND_LIMIT) {
   };
 }
 
+/**
+ * `details` da recusa por cota, para o app não chamar a função de novo até a
+ * cota virar. O prazo vai em duração, não em instante: o app o conta no
+ * relógio do aparelho, e a diferença entre esse relógio e o do servidor não
+ * entra.
+ *
+ * @param {Date} now instante em que a cota foi conferida.
+ * @return {{reason: string, retryAfterMs: number}} o motivo
+ * (`DAILY_QUOTA_REASON`) e os ms até a meia-noite UTC seguinte, quando a
+ * contagem do dia zera.
+ */
+function quotaRefusalDetails(now) {
+  return {
+    reason: DAILY_QUOTA_REASON,
+    retryAfterMs: expireAtFor(utcDay(now)).getTime() - now.getTime(),
+  };
+}
+
 module.exports = {
   DAILY_CALL_LIMIT,
   DAILY_REFUND_LIMIT,
+  DAILY_QUOTA_REASON,
   utcDay,
   consumeQuota,
   refundQuota,
+  quotaRefusalDetails,
 };

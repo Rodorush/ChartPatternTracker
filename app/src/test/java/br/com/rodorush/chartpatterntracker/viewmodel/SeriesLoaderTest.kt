@@ -1,6 +1,7 @@
 package br.com.rodorush.chartpatterntracker.viewmodel
 
 import br.com.rodorush.chartpatterntracker.model.Candlestick
+import br.com.rodorush.chartpatterntracker.model.DailyQuotaExceededException
 import br.com.rodorush.chartpatterntracker.model.IntervalNotInPlanException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -142,16 +143,64 @@ class SeriesLoaderTest {
         assertFalse(result.stale)
     }
 
-    @Test
-    fun `recusa do plano encerra a busca sem Brapi direta nem Room`() = runTest {
-        val refusal = IntervalNotInPlanException("WEGE3", "1wk", RuntimeException("failed-precondition"))
+    private val planRefusal =
+        IntervalNotInPlanException("WEGE3", "1wk", RuntimeException("failed-precondition"))
+    private val quotaRefusal =
+        DailyQuotaExceededException(retryAfterMs = 60_000, cause = RuntimeException("resource-exhausted"))
 
-        val e = runCatching { load({ throw refusal }, Result.success(direct), saved) }
+    @Test
+    fun `recusa do plano serve o Room vencido sem Brapi direta`() = runTest {
+        val result = load({ throw planRefusal }, Result.success(direct), saved)
+
+        assertEquals(saved, result.candles)
+        assertTrue(result.stale)
+        assertEquals(0, brapiCalls)
+        assertEquals(1, cacheCalls)
+    }
+
+    @Test
+    fun `recusa do plano sem Room relanca a recusa`() = runTest {
+        val e = runCatching { load({ throw planRefusal }, Result.success(direct), emptyList()) }
             .exceptionOrNull()
 
-        assertSame(refusal, e)
+        assertSame(planRefusal, e)
         assertEquals(0, brapiCalls)
-        assertEquals(0, cacheCalls)
+    }
+
+    @Test
+    fun `recusa por cota serve o Room vencido sem Brapi direta`() = runTest {
+        // A Brapi direta contornaria a cota do usuário.
+        val result = load({ throw quotaRefusal }, Result.success(direct), saved)
+
+        assertEquals(saved, result.candles)
+        assertTrue(result.stale)
+        assertEquals(0, brapiCalls)
+        assertEquals(1, cacheCalls)
+    }
+
+    @Test
+    fun `recusa por cota sem Room relanca a recusa`() = runTest {
+        val e = runCatching { load({ throw quotaRefusal }, Result.success(direct), emptyList()) }
+            .exceptionOrNull()
+
+        assertSame(quotaRefusal, e)
+        assertEquals(0, brapiCalls)
+    }
+
+    @Test
+    fun `falha ao ler o Room na recusa relanca a recusa`() = runTest {
+        val e = runCatching {
+            loadSeries(
+                ticker = "WEGE3",
+                timeframe = "1wk",
+                fromRepository = { throw quotaRefusal },
+                fromBrapi = { brapiCalls++; Result.success(direct) },
+                fromStaleCache = { throw IllegalStateException("disco") }
+            )
+        }.exceptionOrNull()
+
+        assertSame(quotaRefusal, e)
+        assertEquals(0, brapiCalls)
     }
 
     @Test
