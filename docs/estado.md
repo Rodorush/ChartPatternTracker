@@ -14,7 +14,7 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. O teto diário de consultas à Brapi, comum às duas funções (Raka6kc3), está em teste. O app não chama mais a Brapi, mas o `BRAPI_TOKEN` segue no `BuildConfig` até o item 1. Faltam, nesta ordem:
+C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. O app não chama mais a Brapi, mas o `BRAPI_TOKEN` segue no `BuildConfig` até o item 1. Faltam, nesta ordem:
 
 1. Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS).
 2. Ajuste do App Check por tipo de build (UnKPJLek), que não depende do item 1.
@@ -34,7 +34,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Com o OK do teto diário (Raka6kc3), remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS), o primeiro da lista do ciclo. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Remover `BuildConfig.BRAPI_TOKEN` do app (kQAHGuhS), o primeiro da lista do ciclo. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
