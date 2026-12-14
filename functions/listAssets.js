@@ -9,6 +9,7 @@ const {
   LIST_CACHE_TTL_MS,
   LIST_RETRY_MS,
   fetchAllQuotePages,
+  toListResponse,
   createListCache,
 } = require("./quoteList");
 
@@ -118,9 +119,9 @@ const cache = createListCache({
  *
  * Responde `{stocks, complete}`, cada ativo com `stock`, `name`, `close`,
  * `change` e `logo`. `complete` é `false` quando a lista parou antes da
- * última página (`fetchAllQuotePages`), também quando o teto acabou depois
- * da 1ª; o app então não a guarda no lugar da cópia salva. Quando o teto
- * recusa a 1ª página, a resposta é `resource-exhausted`, com o mesmo
+ * última página (`fetchAllQuotePages`); o app então não a guarda no lugar da
+ * cópia salva. Quando o teto recusa uma página, na 1ª ou depois dela
+ * (`toListResponse`), a resposta é `resource-exhausted`, com o mesmo
  * `details` da recusa por cota da `updateCandlesticks`
  * (`quotaRefusalDetails`). Sem lista nenhuma por outra falha da 1ª página, a
  * resposta é `internal`. O token da Brapi vai no cabeçalho e nunca para o
@@ -131,8 +132,7 @@ exports.listAssets = onCall(OPTIONS, async (request) => {
     throw new HttpsError("unauthenticated", "Authentication required");
   }
   try {
-    const list = await cache.get();
-    return {stocks: list.stocks, complete: list.complete};
+    return toListResponse(await cache.get());
   } catch (error) {
     if (error instanceof BrapiLimitError) {
       logger.warn("Teto diário de consultas à Brapi atingido na lista");

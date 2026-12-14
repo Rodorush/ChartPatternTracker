@@ -4,8 +4,10 @@ const {
   MAX_QUOTE_LIST_PAGES,
   toQuote,
   fetchAllQuotePages,
+  toListResponse,
   createListCache,
 } = require("../quoteList");
+const {BrapiLimitError} = require("../rateLimit");
 
 const quote = (stock) => ({
   stock,
@@ -138,6 +140,30 @@ test("falha depois da primeira página deixa a lista incompleta", async () => {
   assert.deepEqual(list.stocks, [PETR]);
   assert.equal(list.complete, false);
   assert.equal(list.error, failure);
+});
+
+test("a lista completa vai ao app só com stocks e complete", () => {
+  const list = {
+    stocks: [PETR], complete: true, totalCount: 1, reason: null, error: null,
+  };
+  assert.deepEqual(toListResponse(list), {stocks: [PETR], complete: true});
+});
+
+test("a lista parada por outra falha vai ao app incompleta", () => {
+  const list = {
+    stocks: [PETR], complete: false, totalCount: null,
+    reason: "Falhou a página 2", error: new Error("sem rede"),
+  };
+  assert.deepEqual(toListResponse(list), {stocks: [PETR], complete: false});
+});
+
+test("a lista parada pelo teto depois da 1ª página vira a recusa", async () => {
+  const refusal = new BrapiLimitError();
+  const list = await fetchAllQuotePages(async (n) => {
+    if (n === 1) return page([PETR], {hasNextPage: true});
+    throw refusal;
+  });
+  assert.throws(() => toListResponse(list), (e) => e === refusal);
 });
 
 test("o ativo leva só os campos do app, com null no tipo errado", () => {

@@ -4,6 +4,8 @@
  * função para ser testada sem o SDK do Firebase.
  */
 
+const {BrapiLimitError} = require("./rateLimit");
+
 /**
  * Itens por página, o teto da Brapi. Sem `limit` na chamada, a resposta não
  * traz `hasNextPage`.
@@ -130,6 +132,24 @@ async function fetchAllQuotePages(fetchPage) {
 }
 
 /**
+ * Resposta da `listAssets` para a lista da busca. Quando a lista parou porque
+ * o teto diário de consultas à Brapi recusou uma página depois da 1ª, a
+ * recusa vale como a da 1ª página, e a lista parcial não vai ao app: para
+ * ele, a lista incompleta é falha do servidor, e a recusa pelo teto é
+ * esperada.
+ *
+ * @param {Object} list a lista, no formato de `fetchAllQuotePages`.
+ * @return {{stocks: Array<Object>, complete: boolean}} a resposta.
+ * @throws {BrapiLimitError} a recusa da página, quando o teto parou a lista.
+ */
+function toListResponse(list) {
+  if (!list.complete && list.error instanceof BrapiLimitError) {
+    throw list.error;
+  }
+  return {stocks: list.stocks, complete: list.complete};
+}
+
+/**
  * Cache da lista na instância da função. `get` devolve o último resultado da
  * busca enquanto ele vale: a lista completa e com algum ativo por `ttlMs`, e
  * a falha, a lista incompleta ou a vazia por `retryMs`. Passado o prazo, as
@@ -180,5 +200,6 @@ module.exports = {
   LIST_RETRY_MS,
   toQuote,
   fetchAllQuotePages,
+  toListResponse,
   createListCache,
 };
