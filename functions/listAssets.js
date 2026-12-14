@@ -2,6 +2,8 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const axios = require("axios");
 const {BRAPI_TOKEN} = require("./secrets");
+const {BrapiLimitError, quotaRefusalDetails} = require("./rateLimit");
+const {reserveBrapiRequest} = require("./quotaStore");
 const {
   QUOTE_LIST_PAGE_LIMIT,
   LIST_CACHE_TTL_MS,
@@ -43,11 +45,16 @@ function errorFields(error) {
 
 /**
  * Uma página do `/quote/list`, em ordem de nome (ver `fetchAllQuotePages`).
+ * Cada página conta uma consulta no teto comum de consultas à Brapi
+ * (`reserveBrapiRequest`) antes de ser pedida.
  *
  * @param {number} page página, contada a partir de 1.
  * @return {Promise<Object>} o corpo da resposta.
+ * @throws {BrapiLimitError} quando o teto do dia acabou; a página não é
+ * pedida.
  */
 async function fetchQuotePage(page) {
+  if (!await reserveBrapiRequest()) throw new BrapiLimitError();
   const response = await axios.get("https://brapi.dev/api/quote/list", {
     params: {
       sortBy: "name",
@@ -102,16 +109,22 @@ const cache = createListCache({
 /**
  * Lista de ativos da Brapi (`/quote/list`), com todas as páginas, para a
  * seleção de ativos e a tela de cotações do app. Só atende usuário logado e
- * ignora o payload. Não conta na cota diária da `updateCandlesticks`: a
- * instância guarda a lista completa por `LIST_CACHE_TTL_MS` e a falha ou a
- * lista incompleta ou vazia por `LIST_RETRY_MS`, e são esses prazos que
- * limitam as consultas à Brapi (`createListCache`).
+ * ignora o payload. Não conta na cota diária do usuário, mas cada página
+ * pedida à Brapi conta no teto diário de consultas comum às duas funções
+ * (`fetchQuotePage`). A instância guarda a lista completa por
+ * `LIST_CACHE_TTL_MS` e a falha ou a lista incompleta ou vazia por
+ * `LIST_RETRY_MS` (`createListCache`), e a lista servida desse cache não
+ * conta no teto.
  *
  * Responde `{stocks, complete}`, cada ativo com `stock`, `name`, `close`,
  * `change` e `logo`. `complete` é `false` quando a lista parou antes da
- * última página (`fetchAllQuotePages`); o app então não a guarda no lugar da
- * cópia salva. Sem lista nenhuma, como na falha da 1ª página, a resposta é
- * `internal`. O token da Brapi vai no cabeçalho e nunca para o log.
+ * última página (`fetchAllQuotePages`), também quando o teto acabou depois
+ * da 1ª; o app então não a guarda no lugar da cópia salva. Quando o teto
+ * recusa a 1ª página, a resposta é `resource-exhausted`, com o mesmo
+ * `details` da recusa por cota da `updateCandlesticks`
+ * (`quotaRefusalDetails`). Sem lista nenhuma por outra falha da 1ª página, a
+ * resposta é `internal`. O token da Brapi vai no cabeçalho e nunca para o
+ * log.
  */
 exports.listAssets = onCall(OPTIONS, async (request) => {
   if (!request.auth) {
@@ -121,6 +134,14 @@ exports.listAssets = onCall(OPTIONS, async (request) => {
     const list = await cache.get();
     return {stocks: list.stocks, complete: list.complete};
   } catch (error) {
+    if (error instanceof BrapiLimitError) {
+      logger.warn("Teto diário de consultas à Brapi atingido na lista");
+      throw new HttpsError(
+          "resource-exhausted",
+          "Daily Brapi request limit reached",
+          quotaRefusalDetails(new Date()),
+      );
+    }
     logger.error("Erro ao ler a lista de ativos", errorFields(error));
     throw new HttpsError("internal", "Failed to list assets");
   }

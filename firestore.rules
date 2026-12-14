@@ -5,7 +5,8 @@ service cloud.firestore {
     // Leitura com login, só nas coleções que o app lê. Nenhuma escrita pelo
     // cliente: quem grava é a Cloud Function, pelo Admin SDK, que não passa
     // por estas regras. O que não casa abaixo é negado, como `rate_limits`,
-    // que guarda a cota de chamadas de cada usuário.
+    // que guarda a cota de chamadas de cada usuário e, em `global`, o total
+    // de consultas à Brapi do dia.
     match /candlesticks/{ticker}/{timeframe}/{candle} {
       allow read: if request.auth != null;
     }

@@ -4,12 +4,8 @@ const admin = require("firebase-admin");
 const axios = require("axios");
 const {BRAPI_TOKEN} = require("./secrets");
 const {findInvalidField} = require("./validation");
-const {
-  utcDay,
-  consumeQuota,
-  refundQuota,
-  quotaRefusalDetails,
-} = require("./rateLimit");
+const {quotaRefusalDetails} = require("./rateLimit");
+const {reserveCall, releaseCall} = require("./quotaStore");
 const {PLAN_INTERVAL_REASON, isIntervalNotInPlan} = require("./brapiError");
 const {
   toCandlesticks,
@@ -18,56 +14,12 @@ const {
   findStaleDocs,
 } = require("./candles");
 
-admin.initializeApp();
-
 /**
  * Opções da função. `maxInstances` é o teto de instâncias simultâneas; o de
  * chamadas simultâneas é ele vezes a concorrência por instância. O app faz
  * uma chamada por vez por usuário. `secrets` dá à função acesso ao token.
  */
 const OPTIONS = {maxInstances: 5, secrets: [BRAPI_TOKEN]};
-
-/**
- * Conta mais uma chamada do usuário em `rate_limits/{uid}`, numa transação,
- * pela cota de `rateLimit.js`. O documento só existe para a função: o
- * cliente não o lê nem grava (`firestore.rules`).
- *
- * @param {string} uid usuário autenticado da chamada.
- * @return {Promise<{allowed: boolean, day: string, at: Date}>} se a chamada
- * cabe na cota, o dia em que foi contada, que `releaseCall` recebe para
- * desfazê-la, e o instante da conferência, de que sai o prazo da recusa.
- */
-async function reserveCall(uid) {
-  const db = admin.firestore();
-  const ref = db.collection("rate_limits").doc(uid);
-  return db.runTransaction(async (tx) => {
-    const now = new Date();
-    const snapshot = await tx.get(ref);
-    const {allowed, next} = consumeQuota(snapshot.data(), now);
-    if (allowed) tx.set(ref, next);
-    return {allowed, day: utcDay(now), at: now};
-  });
-}
-
-/**
- * Desfaz em `rate_limits/{uid}`, numa transação, a chamada que `reserveCall`
- * contou (`refundQuota`). Não desconta nada se o dia da cota já virou ou se
- * o teto de devoluções do dia (`DAILY_REFUND_LIMIT`) já foi atingido.
- *
- * @param {string} uid usuário autenticado da chamada.
- * @param {string} day dia em que a chamada foi contada.
- * @return {Promise<boolean>} se a chamada foi devolvida.
- */
-async function releaseCall(uid, day) {
-  const db = admin.firestore();
-  const ref = db.collection("rate_limits").doc(uid);
-  return db.runTransaction(async (tx) => {
-    const snapshot = await tx.get(ref);
-    const next = refundQuota(snapshot.data(), day);
-    if (next) tx.set(ref, next);
-    return next !== null;
-  });
-}
 
 /**
  * Documentos da série gravados do início da janela da resposta em diante que
@@ -118,14 +70,17 @@ async function findStaleInWindow(series, windowStart, candlesticks, fetchedAt) {
  * nenhum item não grava nem apaga nada.
  *
  * Só atende usuário logado e só aceita `ticker` e `timeframe` válidos
- * (ver `validation.js`). Cada usuário tem uma cota diária de chamadas
- * (`rateLimit.js`); acima dela, a função recusa com `resource-exhausted`
- * antes de chamar a Brapi, com `details.reason` igual a `DAILY_QUOTA_REASON`
- * e `details.retryAfterMs`, os ms até a cota virar, para o app não chamar de
- * novo antes disso (`quotaRefusalDetails`). Quando a Brapi recusa o
- * intervalo porque o plano do token não o libera (`brapiError.js`), a função
- * devolve a chamada à cota, até o teto de devoluções do dia (`releaseCall`),
- * e responde `failed-precondition` com `details.reason` igual a
+ * (ver `validation.js`). Cada chamada conta na cota diária do usuário e no
+ * teto diário de consultas à Brapi, comum às duas funções (`rateLimit.js`,
+ * `quotaStore.js`); acima de qualquer um deles, a função recusa com
+ * `resource-exhausted` antes de chamar a Brapi, com `details.reason` igual a
+ * `DAILY_QUOTA_REASON` e `details.retryAfterMs`, os ms até a cota virar, para
+ * o app não chamar de novo antes disso (`quotaRefusalDetails`). As duas
+ * recusas chegam iguais ao app e só se distinguem no log. Quando a Brapi
+ * recusa o intervalo porque o plano do token não o libera (`brapiError.js`),
+ * a função devolve a chamada à cota do usuário, até o teto de devoluções do
+ * dia (`releaseCall`), mas não ao teto comum, porque a consulta passou pela
+ * Brapi, e responde `failed-precondition` com `details.reason` igual a
  * `PLAN_INTERVAL_REASON`, para o app tratar a recusa como esperada; os
  * demais erros saem como `internal` e contam na cota. O token da Brapi é o
  * da função, lido do segredo `BRAPI_TOKEN`; o `brapiToken` que um app antigo
@@ -158,7 +113,9 @@ exports.updateCandlesticks = onCall(OPTIONS, async (request) => {
     throw new HttpsError("internal", "Failed to reserve quota");
   }
   if (!reservation.allowed) {
-    logger.warn("Cota diária esgotada", {ticker, timeframe});
+    const message = reservation.refusedBy === "global" ?
+      "Teto diário de consultas à Brapi atingido" : "Cota diária esgotada";
+    logger.warn(message, {ticker, timeframe});
     throw new HttpsError(
         "resource-exhausted",
         "Daily call limit reached",

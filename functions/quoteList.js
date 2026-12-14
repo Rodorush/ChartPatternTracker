@@ -18,16 +18,20 @@ const MAX_QUOTE_LIST_PAGES = 10;
 
 /**
  * Por quanto tempo a instância serve a lista completa sem ir de novo à
- * Brapi. A tela de cotações do app mostra o preço da lista como atual, então
- * o prazo é curto.
+ * Brapi. A tela de cotações do app mostra o preço da lista como atual, e no
+ * plano gratuito do token a Brapi atualiza a cotação a cada 30 min: um prazo
+ * menor gastaria o teto diário de consultas (`BRAPI_DAILY_LIMIT`) sem trazer
+ * preço novo. Ao mudar o plano, acompanhar a frequência dele.
  */
-const LIST_CACHE_TTL_MS = 5 * 60 * 1000;
+const LIST_CACHE_TTL_MS = 30 * 60 * 1000;
 
 /**
  * Por quanto tempo a instância repete a falha, a lista incompleta ou a vazia
  * sem ir de novo à Brapi. Com os dois prazos, e não com o número de
- * chamadas, as consultas da lista à Brapi ficam limitadas mesmo quando ela
- * falha: no máximo `MAX_QUOTE_LIST_PAGES` páginas por minuto por instância.
+ * chamadas do app, as consultas da lista à Brapi ficam limitadas mesmo
+ * quando ela falha: no máximo `MAX_QUOTE_LIST_PAGES` páginas por minuto por
+ * instância. A recusa pelo teto diário também é guardada por este prazo, e a
+ * instância consulta o contador do teto no máximo uma vez por minuto.
  */
 const LIST_RETRY_MS = 60 * 1000;
 
