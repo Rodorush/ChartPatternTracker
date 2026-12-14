@@ -1,6 +1,7 @@
 package br.com.rodorush.chartpatterntracker.model
 
 import br.com.rodorush.customlogs.Log
+import com.google.firebase.auth.ktx.auth
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.ktx.functions
 import com.google.firebase.ktx.Firebase
@@ -46,10 +47,11 @@ class CandlestickRepository(
      * regrava, sem apagar. Cada vela vai para o Room com o instante em que a função a leu da Brapi.
      *
      * Quando a função recusa o par pelo plano ou pela cota ([CallRefusedException]), o que a
-     * leitura do Firestore trouxe vai para o Room do mesmo jeito antes de a recusa seguir: é o
-     * mais novo que há, e quem chama serve a série do Room como desatualizada. Esgotada a cota, a
-     * função não é chamada de novo até ela virar ([ExhaustedQuota]); o par recusado pelo plano não
-     * lê mais nem o Firestore enquanto o app está aberto ([RefusedPairs]).
+     * leitura do Firestore trouxe vai para o Room do mesmo jeito antes de a recusa seguir, a menos
+     * que o Room já tenha uma leitura mais nova, de uma busca simultânea do par; quem chama serve a
+     * série do Room como desatualizada. Esgotada a cota do usuário, a função não é chamada de novo
+     * até ela virar ([ExhaustedQuota]); o par recusado pelo plano não lê mais nem o Firestore
+     * enquanto o app está aberto ([RefusedPairs]).
      *
      * @param range não é usado: a função busca sempre 3 meses.
      * @throws CallRefusedException quando a função recusa o par pelo plano do token da Brapi ou
@@ -97,7 +99,7 @@ class CandlestickRepository(
     /**
      * Lê a série do Firestore a partir de [readStart] e, se ela está desatualizada, da função, e
      * grava no Room a resposta que vale. Quando a função recusa, grava a leitura do Firestore
-     * antes de a recusa seguir.
+     * antes de a recusa seguir ([keepOnRefusal]).
      *
      * @param today instante da busca, em ms epoch.
      * @return a origem do que foi gravado e quantas velas, para o log.
@@ -118,19 +120,50 @@ class CandlestickRepository(
             // EmptyPairs, que a lembraria como par sem velas.
             recentCalls.guard(ticker, timeframe, today) {
                 emptyPairs.guard(ticker, timeframe, today) {
-                    exhaustedQuota.guard(today) {
+                    exhaustedQuota.guard(Firebase.auth.currentUser?.uid, today) {
                         callUpdateCandlesticks(ticker, timeframe, today)
                     }
                 }
             }
         } catch (e: CallRefusedException) {
-            // Sem a resposta da função, a leitura do Firestore é o mais novo que há, e a série
-            // servida na recusa é a do Room.
-            persist(ticker, timeframe, remote, readStart)
+            keepOnRefusal(ticker, timeframe, remote, readStart)
             throw e
         }
         persist(ticker, timeframe, fetched, windowStart = null)
         return "origem=função, gravadas=${fetched.candles.size}"
+    }
+
+    /**
+     * Grava no Room, na recusa da função, a leitura do Firestore desatualizada: sem a resposta
+     * da função, ela é o mais novo que há, e a série servida na recusa é a do Room. Não grava se o
+     * Room já tem leitura mais nova que a dela, de uma busca simultânea do par que a função
+     * atendeu: a vela de mesmo horário seria trocada pela versão mais velha. A falha ao gravar
+     * vai para o log e não substitui a recusa, para quem chama não a tratar como falha comum e
+     * cair na Brapi direta.
+     */
+    private suspend fun keepOnRefusal(
+        ticker: String,
+        timeframe: String,
+        remote: RemoteCandlesticks,
+        readStart: Long
+    ) {
+        try {
+            val roomRead = dao.getLastFetchTime(ticker, timeframe) ?: 0L
+            if (remote.fetchedAt < roomRead) {
+                Log.d(TAG, "Recusa em $ticker-$timeframe: Room com leitura mais nova que a do Firestore, que não é gravada")
+                return
+            }
+            persist(ticker, timeframe, remote, readStart)
+        } catch (caught: Exception) {
+            val e = if (caught is CancellationException) cancellationAsFailure(caught) else caught
+            Log.e(
+                TAG,
+                "Erro ao gravar no Room a leitura do Firestore na recusa",
+                e,
+                "ticker" to ticker,
+                "timeframe" to timeframe
+            )
+        }
     }
 
     /**

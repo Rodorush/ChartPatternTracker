@@ -12,6 +12,7 @@ class ExhaustedQuotaTest {
     private val quota = ExhaustedQuota()
     private var calls = 0
 
+    private val user = "uid-a"
     private val now = 1_000_000L
     private val retryAfter = 60_000L
 
@@ -28,36 +29,45 @@ class ExhaustedQuotaTest {
 
     @Test
     fun `sem recusa anterior chama a funcao`() = runTest {
-        assertEquals("velas", quota.guard(now) { answer() })
+        assertEquals("velas", quota.guard(user, now) { answer() })
         assertEquals(1, calls)
     }
 
     @Test
     fun `recusa com prazo repassa a excecao e bloqueia as chamadas dentro dele`() = runTest {
-        val first = runCatching { quota.guard(now) { refuse(retryAfter) } }.exceptionOrNull()
+        val first = runCatching { quota.guard(user, now) { refuse(retryAfter) } }.exceptionOrNull()
         assertTrue(first is DailyQuotaExceededException)
 
-        val e = runCatching { quota.guard(now + retryAfter - 1) { answer() } }.exceptionOrNull()
+        val e = runCatching { quota.guard(user, now + retryAfter - 1) { answer() } }.exceptionOrNull()
 
         assertEquals(1, calls)
+        assertTrue(e is DailyQuotaExceededException)
         val blocked = e as? DailyQuotaExceededException
         assertNull(blocked?.cause)
         assertNull(blocked?.retryAfterMs)
     }
 
     @Test
-    fun `passado o prazo chama a funcao de novo`() = runTest {
-        runCatching { quota.guard(now) { refuse(retryAfter) } }
+    fun `outra conta no mesmo processo nao herda a cota esgotada`() = runTest {
+        runCatching { quota.guard(user, now) { refuse(retryAfter) } }
 
-        assertEquals("velas", quota.guard(now + retryAfter) { answer() })
+        assertEquals("velas", quota.guard("uid-b", now + 1) { answer() })
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `passado o prazo chama a funcao de novo`() = runTest {
+        runCatching { quota.guard(user, now) { refuse(retryAfter) } }
+
+        assertEquals("velas", quota.guard(user, now + retryAfter) { answer() })
         assertEquals(2, calls)
     }
 
     @Test
     fun `recusa sem prazo nao bloqueia`() = runTest {
-        runCatching { quota.guard(now) { refuse(null) } }
+        runCatching { quota.guard(user, now) { refuse(null) } }
 
-        quota.guard(now + 1) { answer() }
+        quota.guard(user, now + 1) { answer() }
 
         assertEquals(2, calls)
     }
@@ -65,10 +75,10 @@ class ExhaustedQuotaTest {
     @Test
     fun `outra falha nao bloqueia`() = runTest {
         val failure = IllegalStateException("internal")
-        val e = runCatching { quota.guard<String>(now) { calls++; throw failure } }.exceptionOrNull()
+        val e = runCatching { quota.guard<String>(user, now) { calls++; throw failure } }.exceptionOrNull()
         assertSame(failure, e)
 
-        quota.guard(now + 1) { answer() }
+        quota.guard(user, now + 1) { answer() }
 
         assertEquals(2, calls)
     }
@@ -76,13 +86,13 @@ class ExhaustedQuotaTest {
     @Test
     fun `a recusa por plano nao bloqueia a cota`() = runTest {
         runCatching {
-            quota.guard<String>(now) {
+            quota.guard<String>(user, now) {
                 calls++
                 throw IntervalNotInPlanException("WEGE3", "1wk", RuntimeException("failed-precondition"))
             }
         }
 
-        quota.guard(now + 1) { answer() }
+        quota.guard(user, now + 1) { answer() }
 
         assertEquals(2, calls)
     }
