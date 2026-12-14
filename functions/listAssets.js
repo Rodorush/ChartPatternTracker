@@ -5,12 +5,21 @@ const {BRAPI_TOKEN} = require("./secrets");
 const {
   QUOTE_LIST_PAGE_LIMIT,
   LIST_CACHE_TTL_MS,
+  LIST_RETRY_MS,
   fetchAllQuotePages,
   createListCache,
 } = require("./quoteList");
 
 /** Opções da função, com o mesmo teto de instâncias da `updateCandlesticks`. */
 const OPTIONS = {maxInstances: 5, secrets: [BRAPI_TOKEN]};
+
+/**
+ * Prazo de cada página na Brapi, em ms. Sem ele, uma resposta que não chega
+ * deixaria a busca em curso para sempre, e toda chamada seguinte da instância
+ * esperaria por ela (`createListCache`). Com as 2 páginas de hoje, a busca
+ * cabe nos 60 s da função.
+ */
+const BRAPI_PAGE_TIMEOUT_MS = 15 * 1000;
 
 /**
  * Status e mensagem da Brapi de uma falha do axios. Só campos escolhidos: o
@@ -47,6 +56,7 @@ async function fetchQuotePage(page) {
       page,
     },
     headers: {Authorization: `Bearer ${BRAPI_TOKEN.value()}`},
+    timeout: BRAPI_PAGE_TIMEOUT_MS,
   });
   return response.data;
 }
@@ -81,6 +91,7 @@ async function loadFromBrapi() {
 
 const cache = createListCache({
   ttlMs: LIST_CACHE_TTL_MS,
+  retryMs: LIST_RETRY_MS,
   now: () => Date.now(),
   load: loadFromBrapi,
 });
@@ -89,8 +100,9 @@ const cache = createListCache({
  * Lista de ativos da Brapi (`/quote/list`), com todas as páginas, para a
  * seleção de ativos e a tela de cotações do app. Só atende usuário logado e
  * ignora o payload. Não conta na cota diária da `updateCandlesticks`: a
- * instância guarda a lista completa por `LIST_CACHE_TTL_MS`, e é esse prazo
- * que limita as consultas à Brapi (`createListCache`).
+ * instância guarda a lista completa por `LIST_CACHE_TTL_MS` e a falha ou a
+ * lista incompleta por `LIST_RETRY_MS`, e são esses prazos que limitam as
+ * consultas à Brapi (`createListCache`).
  *
  * Responde `{stocks, complete}`, cada ativo com `stock`, `name`, `close`,
  * `change` e `logo`. `complete` é `false` quando a lista parou antes da

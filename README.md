@@ -474,7 +474,7 @@ Chamada por `FirebaseAssetsProvider` para a seleção de ativos e a tela de cota
 1. Só atende usuário logado; chamada sem login recebe `unauthenticated`. O payload é ignorado.
 2. Busca todas as páginas do `/quote/list` da Brapi, de até 2.000 ativos, em ordem de nome, porque a ordem padrão, por volume, muda durante o pregão e faz um ativo trocar de página entre uma chamada e outra. Tira a entrada sem ticker e o ticker repetido (`functions/quoteList.js`). O token vai no cabeçalho `Authorization` e não entra no log.
 3. A lista que para antes da última página sai com `complete: false`: a página depois da primeira que falha, que vem sem `stocks` ou vazia com `hasNextPage`, ou mais de 10 páginas. O papel e o seu fracionário têm o mesmo nome, e a Brapi não garante a ordem entre eles, então um deles pode faltar na virada da página: essa lista sai completa, com um aviso no log quando fica menor que o `totalCount` da Brapi. A falha da primeira página sai como `internal`.
-4. A instância guarda a lista completa por 5 minutos, e as chamadas simultâneas dividem uma só busca. A lista incompleta e a falha não ficam guardadas. Como o prazo limita as consultas à Brapi, a `listAssets` não conta na cota diária da `updateCandlesticks`.
+4. A instância guarda a lista completa por 5 minutos, e a falha, a lista incompleta ou a vazia por 1 minuto, e as chamadas simultâneas dividem uma só busca. Cada página tem 15 segundos para responder. Como os prazos limitam as consultas à Brapi, também quando ela falha, a `listAssets` não conta na cota diária da `updateCandlesticks`.
 
 **Testes e lint** (na pasta `functions/`):
 

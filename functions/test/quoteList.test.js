@@ -176,6 +176,7 @@ function fakeCache(results) {
   const state = {clock: 0, loads: 0};
   state.cache = createListCache({
     ttlMs: 100,
+    retryMs: 10,
     now: () => state.clock,
     load: async () => {
       const result = results[state.loads++];
@@ -215,24 +216,42 @@ test("chamadas simultâneas dividem uma só busca", async () => {
   assert.equal(state.loads, 1);
 });
 
-test("lista incompleta ou vazia vai para quem pediu sem ficar", async () => {
+test("lista incompleta ou vazia vale só pelo prazo curto", async () => {
   const partial = {stocks: [PETR], complete: false};
   const empty = complete([]);
   const full = complete([PETR, VALE]);
   const state = fakeCache([partial, empty, full]);
   assert.equal(await state.cache.get(), partial);
+  state.clock = 9;
+  assert.equal(await state.cache.get(), partial);
+  assert.equal(state.loads, 1);
+  state.clock = 10;
   assert.equal(await state.cache.get(), empty);
+  state.clock = 20;
+  assert.equal(await state.cache.get(), full);
+  state.clock = 119;
   assert.equal(await state.cache.get(), full);
   assert.equal(state.loads, 3);
 });
 
-test("falha não fica guardada e a chamada seguinte busca de novo", async () => {
+test("falha se repete pelo prazo curto sem nova busca", async () => {
   const failure = new Error("Brapi fora do ar");
   const full = complete([PETR]);
   const state = fakeCache([failure, full]);
   await assert.rejects(state.cache.get(), (e) => e === failure);
+  state.clock = 9;
+  await assert.rejects(state.cache.get(), (e) => e === failure);
+  assert.equal(state.loads, 1);
+  state.clock = 10;
   assert.equal(await state.cache.get(), full);
   assert.equal(state.loads, 2);
+});
+
+test("busca sem resposta válida vale só pelo prazo curto", async () => {
+  const state = fakeCache([null, complete([PETR])]);
+  assert.equal(await state.cache.get(), null);
+  state.clock = 10;
+  assert.deepEqual(await state.cache.get(), complete([PETR]));
 });
 
 test("com o prazo vencido a falha chega em vez da lista antiga", async () => {
@@ -246,9 +265,11 @@ test("com o prazo vencido a falha chega em vez da lista antiga", async () => {
 test("load que falha na hora não prende a busca como em curso", async () => {
   let calls = 0;
   const full = complete([PETR]);
+  let clock = 0;
   const cache = createListCache({
     ttlMs: 100,
-    now: () => 0,
+    retryMs: 10,
+    now: () => clock,
     load: () => {
       calls++;
       if (calls === 1) throw new Error("falha síncrona");
@@ -256,5 +277,6 @@ test("load que falha na hora não prende a busca como em curso", async () => {
     },
   });
   await assert.rejects(cache.get(), /falha síncrona/);
+  clock = 10;
   assert.equal(await cache.get(), full);
 });

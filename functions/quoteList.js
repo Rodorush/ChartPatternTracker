@@ -17,12 +17,19 @@ const QUOTE_LIST_PAGE_LIMIT = 2000;
 const MAX_QUOTE_LIST_PAGES = 10;
 
 /**
- * Por quanto tempo a instância serve a lista sem ir de novo à Brapi. A tela
- * de cotações do app mostra o preço da lista como atual, então o prazo é
- * curto; é ele, e não o número de chamadas, que limita as consultas da lista
- * à Brapi.
+ * Por quanto tempo a instância serve a lista completa sem ir de novo à
+ * Brapi. A tela de cotações do app mostra o preço da lista como atual, então
+ * o prazo é curto.
  */
 const LIST_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Por quanto tempo a instância repete a falha, a lista incompleta ou a vazia
+ * sem ir de novo à Brapi. Com os dois prazos, e não com o número de
+ * chamadas, as consultas da lista à Brapi ficam limitadas mesmo quando ela
+ * falha: no máximo `MAX_QUOTE_LIST_PAGES` páginas por minuto por instância.
+ */
+const LIST_RETRY_MS = 60 * 1000;
 
 /**
  * Ativo do item do `/quote/list`, só com os campos que o app usa, ou `null`
@@ -119,47 +126,44 @@ async function fetchAllQuotePages(fetchPage) {
 }
 
 /**
- * Cache da lista na instância da função. Enquanto a última lista completa e
- * com algum ativo tiver menos de `ttlMs`, `get` a devolve sem chamar `load`.
- * Passado o prazo, as chamadas simultâneas dividem uma só busca. A lista
- * incompleta ou vazia vai para quem pediu, mas não fica guardada, e a falha
- * também não: a chamada seguinte busca de novo. Com o prazo vencido, a falha
+ * Cache da lista na instância da função. `get` devolve o último resultado da
+ * busca enquanto ele vale: a lista completa e com algum ativo por `ttlMs`, e
+ * a falha, a lista incompleta ou a vazia por `retryMs`. Passado o prazo, as
+ * chamadas simultâneas dividem uma só busca. Com o prazo vencido, a falha
  * chega a quem chamou, em vez da lista antiga, que traria preços velhos.
  *
  * @param {Object} options opções.
- * @param {number} options.ttlMs validade da lista guardada, em ms.
+ * @param {number} options.ttlMs validade da lista completa, em ms.
+ * @param {number} options.retryMs validade da falha e da lista incompleta ou
+ * vazia, em ms.
  * @param {function(): number} options.now relógio, em ms epoch. O prazo conta
  * do início da busca.
  * @param {function(): Promise<Object>} options.load busca a lista, no formato
  * de `fetchAllQuotePages`.
  * @return {{get: function(): Promise<Object>}} o cache.
  */
-function createListCache({ttlMs, now, load}) {
-  let cached = null;
+function createListCache({ttlMs, retryMs, now, load}) {
+  let last = null;
   let inFlight = null;
 
   return {
     get() {
-      if (cached && now() - cached.at < ttlMs) {
-        return Promise.resolve(cached.value);
-      }
+      if (last && now() - last.at < last.validFor) return last.result;
       if (inFlight) return inFlight;
       const startedAt = now();
       // O `then` adia o `load` para depois da atribuição de `inFlight`: um
       // `load` que falha na hora não deixa a busca presa como em curso.
-      const pending = Promise.resolve()
-          .then(load)
-          .then((value) => {
-            if (value.complete && value.stocks.length > 0) {
-              cached = {value, at: startedAt};
-            }
-            return value;
-          });
+      const pending = Promise.resolve().then(load);
       inFlight = pending;
-      const clear = () => {
+      const settle = (validFor) => {
         if (inFlight === pending) inFlight = null;
+        last = {result: pending, at: startedAt, validFor};
       };
-      pending.then(clear, clear);
+      pending.then(
+          (value) => settle(
+              value && value.complete && value.stocks.length > 0 ?
+                ttlMs : retryMs),
+          () => settle(retryMs));
       return pending;
     },
   };
@@ -169,6 +173,7 @@ module.exports = {
   QUOTE_LIST_PAGE_LIMIT,
   MAX_QUOTE_LIST_PAGES,
   LIST_CACHE_TTL_MS,
+  LIST_RETRY_MS,
   toQuote,
   fetchAllQuotePages,
   createListCache,
