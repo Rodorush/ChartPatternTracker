@@ -193,6 +193,26 @@ class AssetListTest {
         assertEquals(listOf(vale, wege), cache.load())
     }
 
+    @Test
+    fun `recusa pelo teto devolve a ultima carga sem apaga-la`() = runTest {
+        cache.save(listOf(petr, vale))
+
+        val result = loadQuoteList({ throw QuoteListRefusedException() }, cache, useLastLoad = true)
+
+        assertEquals(listOf(petr, vale), result)
+        assertEquals(listOf(petr, vale), cache.load())
+    }
+
+    @Test
+    fun `recusa pelo teto sem useLastLoad devolve vazia`() = runTest {
+        cache.save(listOf(petr))
+
+        val result = loadQuoteList({ throw QuoteListRefusedException() }, cache, useLastLoad = false)
+
+        assertTrue(result.isEmpty())
+        assertEquals(listOf(petr), cache.load())
+    }
+
     private fun incompleteList(): Nothing =
         throw IncompleteQuoteListException(listOf(petr), "lista parou na página 2")
 }

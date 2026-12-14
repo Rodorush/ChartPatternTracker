@@ -4,6 +4,8 @@
  * função para ser testada sem o SDK do Firebase.
  */
 
+const {BrapiLimitError} = require("./rateLimit");
+
 /**
  * Itens por página, o teto da Brapi. Sem `limit` na chamada, a resposta não
  * traz `hasNextPage`.
@@ -18,16 +20,20 @@ const MAX_QUOTE_LIST_PAGES = 10;
 
 /**
  * Por quanto tempo a instância serve a lista completa sem ir de novo à
- * Brapi. A tela de cotações do app mostra o preço da lista como atual, então
- * o prazo é curto.
+ * Brapi. A tela de cotações do app mostra o preço da lista como atual, e no
+ * plano gratuito do token a Brapi atualiza a cotação a cada 30 min: um prazo
+ * menor gastaria o teto diário de consultas (`BRAPI_DAILY_LIMIT`) sem trazer
+ * preço novo. Ao mudar o plano, acompanhar a frequência dele.
  */
-const LIST_CACHE_TTL_MS = 5 * 60 * 1000;
+const LIST_CACHE_TTL_MS = 30 * 60 * 1000;
 
 /**
  * Por quanto tempo a instância repete a falha, a lista incompleta ou a vazia
  * sem ir de novo à Brapi. Com os dois prazos, e não com o número de
- * chamadas, as consultas da lista à Brapi ficam limitadas mesmo quando ela
- * falha: no máximo `MAX_QUOTE_LIST_PAGES` páginas por minuto por instância.
+ * chamadas do app, as consultas da lista à Brapi ficam limitadas mesmo
+ * quando ela falha: no máximo `MAX_QUOTE_LIST_PAGES` páginas por minuto por
+ * instância. A recusa pelo teto diário também é guardada por este prazo, e a
+ * instância consulta o contador do teto no máximo uma vez por minuto.
  */
 const LIST_RETRY_MS = 60 * 1000;
 
@@ -126,6 +132,24 @@ async function fetchAllQuotePages(fetchPage) {
 }
 
 /**
+ * Resposta da `listAssets` para a lista da busca. Quando a lista parou porque
+ * o teto diário de consultas à Brapi recusou uma página depois da 1ª, a
+ * recusa vale como a da 1ª página, e a lista parcial não vai ao app: para
+ * ele, a lista incompleta é falha do servidor, e a recusa pelo teto é
+ * esperada.
+ *
+ * @param {Object} list a lista, no formato de `fetchAllQuotePages`.
+ * @return {{stocks: Array<Object>, complete: boolean}} a resposta.
+ * @throws {BrapiLimitError} a recusa da página, quando o teto parou a lista.
+ */
+function toListResponse(list) {
+  if (!list.complete && list.error instanceof BrapiLimitError) {
+    throw list.error;
+  }
+  return {stocks: list.stocks, complete: list.complete};
+}
+
+/**
  * Cache da lista na instância da função. `get` devolve o último resultado da
  * busca enquanto ele vale: a lista completa e com algum ativo por `ttlMs`, e
  * a falha, a lista incompleta ou a vazia por `retryMs`. Passado o prazo, as
@@ -176,5 +200,6 @@ module.exports = {
   LIST_RETRY_MS,
   toQuote,
   fetchAllQuotePages,
+  toListResponse,
   createListCache,
 };

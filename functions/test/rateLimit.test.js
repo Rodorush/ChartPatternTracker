@@ -3,9 +3,12 @@ const assert = require("node:assert/strict");
 const {
   DAILY_CALL_LIMIT,
   DAILY_REFUND_LIMIT,
+  BRAPI_DAILY_LIMIT,
   DAILY_QUOTA_REASON,
+  BrapiLimitError,
   utcDay,
   consumeQuota,
+  reserveQuotas,
   refundQuota,
   quotaRefusalDetails,
 } = require("../rateLimit");
@@ -158,4 +161,96 @@ test("o prazo da recusa vai de 24 h na virada a 1 min antes dela", () => {
 
 test("o motivo da recusa por cota é o que o app compara", () => {
   assert.equal(DAILY_QUOTA_REASON, "daily-quota");
+});
+
+test("com a cota e o teto livres, a chamada conta nos dois", () => {
+  const user = {day: "2026-11-15", count: 4, refunded: 1};
+  const global = {day: "2026-11-15", count: 10};
+  assert.deepEqual(reserveQuotas(user, global, NOW, 5, 20), {
+    allowed: true,
+    refusedBy: null,
+    user: {day: "2026-11-15", count: 5, refunded: 1, expireAt: NEXT_MIDNIGHT},
+    global: {day: "2026-11-15", count: 11, expireAt: NEXT_MIDNIGHT},
+  });
+});
+
+test("a primeira chamada do dia começa as duas contagens", () => {
+  const result = reserveQuotas(undefined, undefined, NOW, 5, 20);
+  assert.equal(result.allowed, true);
+  assert.equal(result.user.count, 1);
+  assert.equal(result.global.count, 1);
+});
+
+test("com a cota do usuário esgotada, o teto não conta a chamada", () => {
+  const user = {day: "2026-11-15", count: 5};
+  const global = {day: "2026-11-15", count: 10};
+  assert.deepEqual(reserveQuotas(user, global, NOW, 5, 20), {
+    allowed: false,
+    refusedBy: "user",
+    user: null,
+    global: null,
+  });
+});
+
+test("com o teto esgotado, a cota do usuário não conta a chamada", () => {
+  const user = {day: "2026-11-15", count: 1};
+  const global = {day: "2026-11-15", count: 20};
+  assert.deepEqual(reserveQuotas(user, global, NOW, 5, 20), {
+    allowed: false,
+    refusedBy: "global",
+    user: null,
+    global: null,
+  });
+});
+
+test("com as duas esgotadas, a recusa é da cota do usuário", () => {
+  const user = {day: "2026-11-15", count: 5};
+  const global = {day: "2026-11-15", count: 20};
+  assert.equal(reserveQuotas(user, global, NOW, 5, 20).refusedBy, "user");
+});
+
+test("a última vaga do teto passa e a seguinte é recusada", () => {
+  const last = reserveQuotas(
+      undefined, {day: "2026-11-15", count: 19}, NOW, 5, 20);
+  assert.equal(last.allowed, true);
+  assert.equal(last.global.count, 20);
+  const next = reserveQuotas(undefined, last.global, NOW, 5, 20);
+  assert.equal(next.allowed, false);
+  assert.equal(next.refusedBy, "global");
+});
+
+test("o teto de ontem ou malformado conta como zero", () => {
+  const stale = [
+    {day: "2026-11-14", count: 20}, null, "x", {},
+    {day: "2026-11-15", count: "20"}, {day: "2026-11-15", count: -1},
+  ];
+  for (const global of stale) {
+    const result = reserveQuotas(undefined, global, NOW, 5, 20);
+    assert.equal(result.allowed, true, JSON.stringify(global));
+    assert.deepEqual(
+        result.global,
+        {day: "2026-11-15", count: 1, expireAt: NEXT_MIDNIGHT},
+        JSON.stringify(global));
+  }
+});
+
+test("sem limites explícitos, valem a cota e o teto padrão", () => {
+  const user = {day: "2026-11-15", count: 0};
+  const atLimit = {day: "2026-11-15", count: BRAPI_DAILY_LIMIT};
+  assert.equal(reserveQuotas(user, atLimit, NOW).refusedBy, "global");
+  const belowLimit = {day: "2026-11-15", count: BRAPI_DAILY_LIMIT - 1};
+  assert.equal(reserveQuotas(user, belowLimit, NOW).allowed, true);
+  const userAtLimit = {day: "2026-11-15", count: DAILY_CALL_LIMIT};
+  assert.equal(reserveQuotas(userAtLimit, undefined, NOW).refusedBy, "user");
+});
+
+test("o teto cabe na cota do plano em qualquer janela de 30 dias", () => {
+  // A janela de 30 dias alcança até 31 dias UTC; o plano libera 1.000.
+  assert.ok(BRAPI_DAILY_LIMIT * 31 <= 1000);
+});
+
+test("a recusa pelo teto é um Error com nome próprio", () => {
+  const error = new BrapiLimitError();
+  assert.ok(error instanceof Error);
+  assert.equal(error.name, "BrapiLimitError");
 });
