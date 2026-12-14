@@ -140,8 +140,10 @@ internal suspend fun loadQuoteList(
     val partial = (failure as? IncompleteQuoteListException)?.partial.orEmpty().withTicker()
     when {
         // Sem a exceção: a recusa pelo teto é esperada e não vira evento no Crashlytics.
-        failure is QuoteListRefusedException ->
+        failure is QuoteListRefusedException && saved.isNotEmpty() ->
             Log.w(TAG, "listAssets recusada pelo teto diário; servida a última carga (${saved.size} ativos)")
+        failure is QuoteListRefusedException ->
+            Log.w(TAG, "listAssets recusada pelo teto diário; sem lista para servir")
         // Com a exceção, a falha do servidor segue chegando ao Crashlytics: sem ela, a função
         // fora do ar ficaria escondida enquanto houvesse lista salva.
         saved.isNotEmpty() && failure is IncompleteQuoteListException ->
