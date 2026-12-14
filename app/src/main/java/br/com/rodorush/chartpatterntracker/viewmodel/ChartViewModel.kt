@@ -330,7 +330,8 @@ class ChartViewModel(
      * cruzada entre iterações ou com a tela de gráfico ativa.
      *
      * A série vem de [loadSeries]: quando o repositório falha, inclusive quando a função recusa
-     * o par, vale a série vencida do Room, e o resultado sai marcado como desatualizado. A detecção vê só as velas fechadas dela ([closedCandles]).
+     * o par, vale a série vencida do Room, e o resultado sai marcado como desatualizado. A
+     * detecção vê só as velas fechadas dela ([closedCandles]).
      *
      * @return ocorrências por ID de padrão; sem nenhuma e com [ScreeningScan.emptySeries] quando
      * a série veio sem velas.
