@@ -250,8 +250,12 @@ test("falha se repete pelo prazo curto sem nova busca", async () => {
 test("busca sem resposta válida vale só pelo prazo curto", async () => {
   const state = fakeCache([null, complete([PETR])]);
   assert.equal(await state.cache.get(), null);
+  state.clock = 9;
+  assert.equal(await state.cache.get(), null);
+  assert.equal(state.loads, 1);
   state.clock = 10;
   assert.deepEqual(await state.cache.get(), complete([PETR]));
+  assert.equal(state.loads, 2);
 });
 
 test("com o prazo vencido a falha chega em vez da lista antiga", async () => {
