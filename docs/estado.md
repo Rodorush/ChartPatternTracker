@@ -14,14 +14,14 @@ Retrato de 15/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. O app não chama a Brapi nem leva o token dela, e o build não lê o `BRAPI_TOKEN`. Falta o ajuste do App Check por tipo de build (UnKPJLek).
+C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. O app não chama a Brapi nem leva o token dela, e o build não lê o `BRAPI_TOKEN`. O release não leva o provedor de debug do App Check nem token de debug (UnKPJLek, em teste).
 
 Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
 - **Build:** `test` (354 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 27 testes instrumentados passam no aparelho.
-- **Chaves:** o build lê do `local.properties` o `WEB_CLIENT_ID`, preenchido com o client OAuth do tipo Web do `google-services.json`, e o `FIREBASE_APP_CHECK_DEBUG_TOKEN`, que segue `REPLACE_ME`. O `BRAPI_TOKEN` fica no arquivo só como origem do segredo da função, e o build o ignora. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase.
+- **Chaves:** o build lê do `local.properties` só o `WEB_CLIENT_ID`, preenchido com o client OAuth do tipo Web do `google-services.json`. O arquivo ainda tem a linha `FIREBASE_APP_CHECK_DEBUG_TOKEN`, que o build ignora. O `BRAPI_TOKEN` fica no arquivo só como origem do segredo da função, e o build o ignora. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase.
 - **Aparelho:** os testes rodam num Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo. Ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta. O tablet é o próprio aparelho com a densidade forçada (`adb shell wm density 280`, largura mínima de 617dp). Nenhum aparelho da bancada roda com página de 16 KB, e por isso os 16 KB são conferidos no pacote gerado.
 - **Pendente no aparelho:** a conta com senha e Google vinculados, e a exclusão e a troca de e-mail no aparelho sem bloqueio de tela. Os dois caminhos têm testes de unidade. O detalhe de cada verificação feita fica no PR e no cartão da entrega.
 - **Plano do token da Brapi:** gratuito, com 1.000 consultas em qualquer janela de 30 dias, 1 ativo por requisição e até 3 meses de histórico. As medições da bancada com o token gastam a mesma cota, fora do teto das funções; para medir horário de vela, a Brapi sem token basta, com os poucos tickers que ela atende, como PETR4 e VALE3.
@@ -31,7 +31,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Deixar o App Check debug e o token de debug só no build de debug (UnKPJLek), o último cartão do C3. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Fechar o C3 com o OK do UnKPJLek, o último cartão dele, e gravar os números em `docs/sprints/ciclo-3.md`. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 

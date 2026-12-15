@@ -36,12 +36,6 @@ android {
             throw GradleException("ERRO: WEB_CLIENT_ID não encontrado no local.properties!")
         }
         buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
-
-        val firebaseAppCheckDebugToken: String? = properties.getProperty("FIREBASE_APP_CHECK_DEBUG_TOKEN")
-        if (firebaseAppCheckDebugToken.isNullOrEmpty()) {
-            throw GradleException("ERRO: FIREBASE_APP_CHECK_DEBUG_TOKEN não encontrado no local.properties!")
-        }
-        resValue("string", "firebase_app_check_debug_token", "\"$firebaseAppCheckDebugToken\"")
     }
 
     buildFeatures {
@@ -146,7 +140,8 @@ dependencies {
     implementation(libs.koin.androidx.compose)
     implementation(libs.firebase.analytics.ktx)
     implementation(libs.firebase.appcheck.playintegrity)
-    implementation(libs.firebase.appcheck.debug)
+    // Só no debug: o provedor de debug do App Check não pode ir no release (app/src/debug).
+    debugImplementation(libs.firebase.appcheck.debug)
     implementation(libs.firebase.crashlytics.ktx)
     implementation(libs.customlogs)
 }
