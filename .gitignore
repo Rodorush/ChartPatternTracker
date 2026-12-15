@@ -14,6 +14,8 @@ bin/
 gen/
 out/
 release/
+# O source set de release é código, não saída de build.
+!app/src/release/
 
 # Gradle files
 .gradle/

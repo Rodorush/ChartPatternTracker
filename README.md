@@ -359,16 +359,17 @@ cd ChartPatternTracker
 
 ### 2. Configurar `local.properties`
 
-Crie um arquivo `local.properties` na **raiz do projeto** (já listado no `.gitignore`) com as seguintes chaves — **obrigatórias** (o build falha sem elas, vide o bloco `defaultConfig` de `app/build.gradle.kts`):
+Crie um arquivo `local.properties` na **raiz do projeto** (já listado no `.gitignore`) com as chaves abaixo. O `WEB_CLIENT_ID` é **obrigatório**: o build falha sem ele (vide o bloco `defaultConfig` de `app/build.gradle.kts`).
 
 ```properties
 sdk.dir=/caminho/para/o/Android/Sdk
 
 WEB_CLIENT_ID=seu-web-client-id-do-firebase
-FIREBASE_APP_CHECK_DEBUG_TOKEN=seu-token-de-debug-do-app-check
 ```
 
 O token da Brapi não vai aqui nem no app: ele é das Cloud Functions e se grava no [passo 4](#4-implantar-a-cloud-function).
+
+O App Check de debug também não usa chave daqui. Na primeira execução do build de debug, o SDK imprime no Logcat a linha `Enter this debug secret into the allow list in the Firebase Console for your project: <segredo>`. Cadastre o segredo no Console do Firebase, em App Check → Apps → menu do app → *Manage debug tokens*. Ele fica guardado no aparelho e muda quando o app é reinstalado ou tem os dados apagados. O release usa Play Integrity e não leva o provedor de debug.
 
 ### 3. Adicionar `google-services.json`
 
@@ -574,7 +575,7 @@ O app segue instalado depois, com a sessão e o cache. O Compose Test sincroniza
 
 - **Firebase Authentication** gerencia hashing/salt de senhas e tokens de sessão.
 - **Firebase App Check** está integrado ao app (Play Integrity em release, Debug Provider em desenvolvimento).
-- **Tokens sensíveis** (Brapi, WebClientId) ficam em `local.properties`, **fora do versionamento**.
+- **WebClientId** fica em `local.properties`, **fora do versionamento**. O token da Brapi é segredo das Cloud Functions (`BRAPI_TOKEN`) e não vai no app.
 - **Regras do Firestore e do Storage** (`firestore.rules` e `storage.rules`) exigem login para ler e bloqueiam toda escrita pelo cliente. No Firestore, a leitura vale só para `candlesticks` e `candlestick_patterns`. Quem grava é a Cloud Function, pelo Admin SDK.
 - **Transporte HTTPS** automático via Firebase.
 - **Dados coletados**, conforme a [Política de Privacidade](https://chartpatterntracker.web.app/privacy): e-mail e nome de exibição, provedor de login, relatórios de falha (Crashlytics), métricas de uso (Analytics) e identificadores de integridade (App Check). Cotações e candles em cache ficam só no aparelho (Room).
