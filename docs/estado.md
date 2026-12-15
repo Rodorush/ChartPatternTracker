@@ -14,7 +14,7 @@ Retrato de 15/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. O app não chama a Brapi nem leva o token dela, e o build não lê mais o `BRAPI_TOKEN` (kQAHGuhS, em teste). Falta o ajuste do App Check por tipo de build (UnKPJLek).
+C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. O app não chama a Brapi nem leva o token dela, e o build não lê o `BRAPI_TOKEN`. Falta o ajuste do App Check por tipo de build (UnKPJLek).
 
 Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
