@@ -365,9 +365,10 @@ Crie um arquivo `local.properties` na **raiz do projeto** (já listado no `.giti
 sdk.dir=/caminho/para/o/Android/Sdk
 
 WEB_CLIENT_ID=seu-web-client-id-do-firebase
-BRAPI_TOKEN=seu-token-da-brapi
 FIREBASE_APP_CHECK_DEBUG_TOKEN=seu-token-de-debug-do-app-check
 ```
+
+O token da Brapi não vai aqui nem no app: ele é das Cloud Functions e se grava no [passo 4](#4-implantar-a-cloud-function).
 
 ### 3. Adicionar `google-services.json`
 

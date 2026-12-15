@@ -42,7 +42,7 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 - `./gradlew installDebug` — instalar no device
 - `npm test` e `npm run lint` em `functions/` — testes e lint da Cloud Function (depois de `npm ci`). O deploy da função roda os dois antes, pelo `predeploy` do `firebase.json`, e para se um falha.
 - `firebase deploy` sempre com `--only` (`hosting`, `functions`, `firestore`, `storage`): o `firebase.json` declara tudo, e o comando puro publica também as regras de produção. Ao mexer na função e no Firestore juntos, `--only firestore` vai antes, porque as regras escondem do cliente a cota que a função grava.
-- Requer `local.properties` com `BRAPI_TOKEN`, `WEB_CLIENT_ID`, `FIREBASE_APP_CHECK_DEBUG_TOKEN` (e `sdk.dir`). Sem essas chaves o build falha em `app/build.gradle.kts`.
+- Requer `local.properties` com `WEB_CLIENT_ID` e `FIREBASE_APP_CHECK_DEBUG_TOKEN` (e `sdk.dir`). Sem essas chaves o build falha em `app/build.gradle.kts`. O token da Brapi não entra no build: é o segredo `BRAPI_TOKEN` das funções (README, passo 4).
 - Requer `app/google-services.json` (não versionado).
 - `./gradlew bundleRelease` (ou `assembleRelease`) — build de release com **R8/minify ligado**. Para sair **assinado**, requer `keystore.properties` na raiz (`storeFile`/`storePassword`/`keyAlias`/`keyPassword`, não versionado); sem o arquivo o release sai não assinado (fallback gracioso, build não quebra). App Check usa Play Integrity em release (Debug só em debug). Keep rules de R8 vivem em `app/proguard-rules.pro`.
 
@@ -60,7 +60,8 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 
 ## Não faça (regras endurecidas após auditoria de qualidade v1.0 → v1.1)
 
-- **Nunca logar `BuildConfig.BRAPI_TOKEN`** ou maps/objetos que contenham o token. Já houve vazamento via `Log.d` em `CandlestickRepository`; a regra existe para não acontecer de novo. A CustomLogs em release silencia `DEBUG`/`VERBOSE` no logcat, mas isso é defesa em profundidade — `WARN`/`ERROR` continuam indo pro Crashlytics, então o token nunca pode aparecer em log de qualquer nível.
+- **Nunca pôr token de serviço de terceiros, como o da Brapi, no `BuildConfig`, em resource ou em outra coisa que vá no pacote.** Tudo o que vai no APK ou no AAB se extrai dele, e nem `lateinit` nem R8 escondem o valor. O token fica no segredo da Cloud Function (`functions/secrets.js`), e o app chama a função. A exceção é o token de debug do App Check, que serve ao provedor de debug e vai só no build de debug.
+- **Nunca logar o token da Brapi**, nem objeto que o contenha, como o payload da chamada ou o erro do axios, que leva o token nos parâmetros: no log da função, só campos escolhidos. Já houve vazamento via `Log.d` em `CandlestickRepository`, e a regra existe para não acontecer de novo, em nível nenhum de log.
 - **Nunca instanciar cliente de rede (como `Retrofit.Builder()`) ou `FirebaseFirestore.getInstance()` dentro de Composables.** I/O fica no ViewModel/Repository. `REFACT-04` ainda em aberto, mas a regra **já vale para código novo**.
 - **Nunca usar `as` sem `?`** em payload de rede ou Firestore. Use `as?` + `filterIsInstance` ou desserialize com cuidado.
 - **Nunca usar `!!`** quando `?.let { }`, `as?` ou `requireNotNull(...)` resolvem. `!!` em UI Compose é especialmente arriscado por causa de recomposição.
