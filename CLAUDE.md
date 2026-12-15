@@ -60,7 +60,7 @@ App Android nativo (Kotlin + Jetpack Compose) que detecta padrões de candlestic
 
 ## Não faça (regras endurecidas após auditoria de qualidade v1.0 → v1.1)
 
-- **Nunca pôr token de serviço de terceiros, como o da Brapi, no `BuildConfig`, em resource ou em outra coisa que vá no pacote.** Tudo o que vai no APK ou no AAB se extrai dele, e nem `lateinit` nem R8 escondem o valor. O token fica no segredo da Cloud Function (`functions/secrets.js`), e o app chama a função.
+- **Nunca pôr token de serviço de terceiros, como o da Brapi, no `BuildConfig`, em resource ou em outra coisa que vá no pacote.** Tudo o que vai no APK ou no AAB se extrai dele, e nem `lateinit` nem R8 escondem o valor. O token fica no segredo da Cloud Function (`functions/secrets.js`), e o app chama a função. A exceção é o token de debug do App Check, que serve ao provedor de debug e vai só no build de debug.
 - **Nunca logar o token da Brapi**, nem objeto que o contenha, como o payload da chamada ou o erro do axios, que leva o token nos parâmetros: no log da função, só campos escolhidos. Já houve vazamento via `Log.d` em `CandlestickRepository`, e a regra existe para não acontecer de novo, em nível nenhum de log.
 - **Nunca instanciar cliente de rede (como `Retrofit.Builder()`) ou `FirebaseFirestore.getInstance()` dentro de Composables.** I/O fica no ViewModel/Repository. `REFACT-04` ainda em aberto, mas a regra **já vale para código novo**.
 - **Nunca usar `as` sem `?`** em payload de rede ou Firestore. Use `as?` + `filterIsInstance` ou desserialize com cuidado.
