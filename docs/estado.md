@@ -14,14 +14,14 @@ Retrato de 15/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-C3, backend seguro, com 9 cartões. Os concluídos estão no quadro. O app não chama a Brapi nem leva o token dela, e o build não lê o `BRAPI_TOKEN`. O release não leva o provedor de debug do App Check nem token de debug (UnKPJLek, em teste).
+Nenhum ciclo aberto. O C3, backend seguro, está fechado, com o registro em [`docs/sprints/ciclo-3.md`](sprints/ciclo-3.md). O app não chama a Brapi nem leva o token dela, e o build não lê o `BRAPI_TOKEN`. O release não leva o provedor de debug do App Check, e o build não tem token de debug. O cartão buc9Vsr4 (dividir o teto diário), com a etiqueta do C3, ficou no Backlog à espera do Y1hCfM2S.
 
 Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
 - **Build:** `test` (354 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 27 testes instrumentados passam no aparelho.
-- **Chaves:** o build lê do `local.properties` só o `WEB_CLIENT_ID`, preenchido com o client OAuth do tipo Web do `google-services.json`. O arquivo ainda tem a linha `FIREBASE_APP_CHECK_DEBUG_TOKEN`, que o build ignora. O `BRAPI_TOKEN` fica no arquivo só como origem do segredo da função, e o build o ignora. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase. O segredo de debug do App Check do Galaxy não está cadastrado no Console: a troca volta `403 App attestation failed`, e o app segue com o token placeholder, o que só funciona enquanto nenhum serviço exige App Check.
+- **Chaves:** o build lê do `local.properties` só o `WEB_CLIENT_ID`, preenchido com o client OAuth do tipo Web do `google-services.json`. O `BRAPI_TOKEN` fica no arquivo só como origem do segredo da função, e o build o ignora. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase. O segredo de debug do App Check do Galaxy não está cadastrado no Console: a troca volta `403 App attestation failed`, e o app segue com o token placeholder, o que só funciona enquanto nenhum serviço exige App Check.
 - **Aparelho:** os testes rodam num Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo. Ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta. O tablet é o próprio aparelho com a densidade forçada (`adb shell wm density 280`, largura mínima de 617dp). Nenhum aparelho da bancada roda com página de 16 KB, e por isso os 16 KB são conferidos no pacote gerado.
 - **Pendente no aparelho:** a conta com senha e Google vinculados, e a exclusão e a troca de e-mail no aparelho sem bloqueio de tela. Os dois caminhos têm testes de unidade. O detalhe de cada verificação feita fica no PR e no cartão da entrega.
 - **Plano do token da Brapi:** gratuito, com 1.000 consultas em qualquer janela de 30 dias, 1 ativo por requisição e até 3 meses de histórico. As medições da bancada com o token gastam a mesma cota, fora do teto das funções; para medir horário de vela, a Brapi sem token basta, com os poucos tickers que ela atende, como PETR4 e VALE3.
@@ -31,7 +31,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Fechar o C3 com o OK do UnKPJLek, o último cartão dele, e gravar os números em `docs/sprints/ciclo-3.md`. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Abrir o C4 (app honesto): levar para `Ciclo atual` os cartões com a etiqueta `C4 App`. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
@@ -44,5 +44,5 @@ O repositório é público no GitHub, sob Apache-2.0, com `CONTRIBUTING.md`, `SE
 
 O caminho tem 9 ciclos, de C0 a C8, cada um com seu cartão na lista `Ciclos` do quadro. Os bloqueios mais graves:
 
-- Cartões do C3 (backend seguro), no quadro.
+- O teto comum de 32 consultas à Brapi por dia: uma conta sozinha gasta o dia de todas, o que não aguenta os testadores do teste fechado (buc9Vsr4, à espera do Y1hCfM2S).
 - Conta pessoal na Play: o teste fechado exige 12 testadores por 14 dias seguidos.
