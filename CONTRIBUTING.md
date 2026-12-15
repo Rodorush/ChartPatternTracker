@@ -31,7 +31,7 @@ Não aceitam contribuição externa:
 O passo a passo está em [Configuração e instalação](README.md#configuracao-e-instalacao) no README. O essencial para quem vem de fora:
 
 - O backend oficial **não é compartilhado**. Crie um projeto Firebase seu (Authentication, Firestore, Storage, Functions e App Check) e baixe o seu `app/google-services.json`.
-- Crie o seu token em [brapi.dev](https://brapi.dev) e preencha o `local.properties`.
+- Crie o seu token em [brapi.dev](https://brapi.dev) e grave-o no segredo `BRAPI_TOKEN` das Cloud Functions, como o passo 4 do README mostra. O token não vai no `local.properties`, que leva só as chaves do passo 2.
 - Nenhum desses arquivos é versionado. **Nunca** inclua token, `google-services.json`, keystore ou `local.properties` em commit, issue ou PR.
 
 ## Convenções
