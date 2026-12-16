@@ -156,7 +156,7 @@ fun ChartDetailScreen(
                 Log.d(TAG, "Updating chart with ${candlestickData.size} candles and ${highlightRanges.size} highlights")
                 coroutineScope.launch {
                     delay(50)
-                    webView.evaluateJavascript("updateChart($jsonData)", null)
+                    webView.evaluateJavascript(chartUpdateScript(jsonData), null)
                 }
             }
         }
@@ -382,9 +382,14 @@ internal class ChartViewport(initial: DoubleArray? = null) {
 }
 
 /**
- * Monta o JSON que o `updateChart` do `chart.html` recebe. Vai à página como literal de objeto,
- * `updateChart(<json>)`, sem aspas em volta: o JSON já escapa aspas e barras dentro dos textos, e um
- * nome de padrão com apóstrofo ou barra invertida não fecha literal nenhum nem roda como JavaScript.
+ * Chamada ao `updateChart` do `chart.html` com o [payload] de [toChartPayload] como literal de
+ * objeto, sem aspas em volta: o JSON já escapa aspas e barras dentro dos textos, e um nome de padrão
+ * com apóstrofo ou barra invertida não fecha literal nenhum nem roda como JavaScript.
+ */
+internal fun chartUpdateScript(payload: String): String = "updateChart($payload)"
+
+/**
+ * Monta o JSON que o `updateChart` do `chart.html` recebe, pela chamada de [chartUpdateScript].
  *
  * @param viewport `[xStart, xEnd]` a repor na primeira carga de um WebView novo, como o recriado
  * pelo giro; `null` deixa o gráfico no enquadramento padrão.

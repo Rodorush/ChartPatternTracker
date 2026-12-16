@@ -5,6 +5,7 @@ import br.com.rodorush.chartpatterntracker.model.Candlestick
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -47,8 +48,11 @@ class ChartPayloadTest {
             "label" to mapOf("text" to nome, "placement" to "right-right")
         )
 
-        val json = JSONObject(velas.toChartPayload(highlights = listOf(destaque)))
+        val script = chartUpdateScript(velas.toChartPayload(highlights = listOf(destaque)))
 
+        // O argumento da chamada tem de ser o próprio objeto: entre aspas, o JSONObject o recusaria.
+        assertTrue(script.startsWith("updateChart(") && script.endsWith(")"))
+        val json = JSONObject(script.removePrefix("updateChart(").removeSuffix(")"))
         val rotulo = json.getJSONArray("highlights").getJSONObject(0).getJSONObject("label")
         assertEquals(nome, rotulo.getString("text"))
     }
