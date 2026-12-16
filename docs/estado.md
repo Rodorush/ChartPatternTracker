@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 15/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
+Retrato de 16/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
 
 ## No ar
 
@@ -14,13 +14,28 @@ Retrato de 15/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-Nenhum ciclo aberto. O C3, backend seguro, está fechado, com o registro em [`docs/sprints/ciclo-3.md`](sprints/ciclo-3.md). O app não chama a Brapi nem leva o token dela, e o build não lê o `BRAPI_TOKEN`. O release não leva o provedor de debug do App Check, e o build não tem token de debug. O cartão buc9Vsr4 (dividir o teto diário), com a etiqueta do C3, ficou no Backlog à espera do Y1hCfM2S.
+C4, app honesto: só mostrar o que funciona, com dados corretos. São 12 cartões, nesta ordem:
+
+1. JSON do gráfico como objeto (mZUoaDbO): um nome de padrão com apóstrofo ou barra invertida não quebra o gráfico nem roda como JavaScript na página.
+2. O `!!` que sobrou em `ChartPatternDetailScreen.kt` (ZOgPzVsm).
+3. Textos fixos na interface (nuNEg0aE): "Erro ao carregar:", "Confiabilidade:" e o preço em "R$ %.2f".
+4. Lista de padrões só com os que têm detector (F4WlhApP).
+5. Aceite do aviso de risco fora do backup (EHaJuxlV). O aceite já é por conta.
+6. Notícias e Indicadores fora do menu (f3jdRx1X), onde hoje aparecem desativados com o selo Em breve.
+7. "Cotações" no lugar de "Cotações em Tempo Real", com o horário do dado e o aviso de atraso (hbZtbcHI).
+8. Toque duplo no Cadastre-se e no aceite do aviso, testado no aparelho (XaqoIPzh).
+9. Ícone adaptativo (kBS4NC07).
+10. "Não aceito" num cadastro novo: só sair da conta ou também apagá-la (xmW3HUCD). A decisão é do usuário.
+11. Nomes dos padrões em EN e ES no Firestore (JFDgUMds).
+12. Roteiro manual nos 3 idiomas, nos temas claro e escuro (PcQuXVAv), por último.
+
+No Backlog, à espera do Y1hCfM2S, ficam o buc9Vsr4 (dividir o teto diário) e o kTDZ93Yo (limitar o tempo gráfico ao diário), que só volta se a fonte do diário mudar: o token atual libera todos os tempos.
 
 Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
-- **Build:** `test` (354 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 27 testes instrumentados passam no aparelho.
+- **Build:** `test` (354 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 28 testes instrumentados passam no aparelho.
 - **Chaves:** o build lê do `local.properties` só o `WEB_CLIENT_ID`, preenchido com o client OAuth do tipo Web do `google-services.json`. O `BRAPI_TOKEN` fica no arquivo só como origem do segredo da função, e o build o ignora. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase. O segredo de debug do App Check do Galaxy não está cadastrado no Console: a troca volta `403 App attestation failed`, e o app segue com o token placeholder, o que só funciona enquanto nenhum serviço exige App Check.
 - **Aparelho:** os testes rodam num Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo. Ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta. O tablet é o próprio aparelho com a densidade forçada (`adb shell wm density 280`, largura mínima de 617dp). Nenhum aparelho da bancada roda com página de 16 KB, e por isso os 16 KB são conferidos no pacote gerado.
 - **Pendente no aparelho:** a conta com senha e Google vinculados, e a exclusão e a troca de e-mail no aparelho sem bloqueio de tela. Os dois caminhos têm testes de unidade. O detalhe de cada verificação feita fica no PR e no cartão da entrega.
@@ -31,7 +46,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Abrir o C4 (app honesto): levar para `Ciclo atual` os cartões com a etiqueta `C4 App`. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Tirar o `!!` de `ChartPatternDetailScreen.kt` (ZOgPzVsm), a última violação das regras do repositório que a conferência da abertura do C4 achou. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
