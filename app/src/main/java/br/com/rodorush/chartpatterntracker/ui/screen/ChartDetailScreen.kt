@@ -156,7 +156,7 @@ fun ChartDetailScreen(
                 Log.d(TAG, "Updating chart with ${candlestickData.size} candles and ${highlightRanges.size} highlights")
                 coroutineScope.launch {
                     delay(50)
-                    webView.evaluateJavascript("updateChart('$jsonData')", null)
+                    webView.evaluateJavascript("updateChart($jsonData)", null)
                 }
             }
         }
@@ -235,7 +235,6 @@ fun ChartDetailScreen(
                                 val shortMonths = ctx.resources.getStringArray(R.array.chart_short_months).toList()
                                 addJavascriptInterface(
                                     WebAppInterface(
-                                        webView = this,
                                         shortMonths = shortMonths,
                                         onViewportChanged = viewport::update,
                                         onChartInitialized = { isChartInitialized = true }
@@ -323,7 +322,6 @@ fun ChartDetailScreen(
  * da DXCharts) depois que o usuário mexe no gráfico. Chamado fora da thread principal.
  */
 class WebAppInterface(
-    private val webView: WebView,
     private val shortMonths: List<String>,
     private val onViewportChanged: (Double, Double) -> Unit,
     private val onChartInitialized: () -> Unit
@@ -345,34 +343,6 @@ class WebAppInterface(
             onChartInitialized()
         } else {
             Log.w(TAG, "JavaScript: chartInitialized ignored, WebView destroyed")
-        }
-    }
-
-    @JavascriptInterface
-    fun updateChart(jsonData: String) {
-        if (!isDestroyed) {
-            Log.d(TAG, "JavaScript: updateChart called")
-            webView.post {
-                if (!isDestroyed) {
-                    webView.evaluateJavascript(
-                        """
-                        (function() {
-                            if (!chart) {
-                                console.error('Chart not initialized. Initializing now...');
-                                initializeChart();
-                            }
-                            const data = JSON.parse('$jsonData');
-                            chart.setData({ candles: data });
-                            chart.setAutoScale(true);
-                        })();
-                        """.trimIndent(), null
-                    )
-                } else {
-                    Log.w(TAG, "JavaScript: updateChart ignored, WebView destroyed")
-                }
-            }
-        } else {
-            Log.w(TAG, "JavaScript: updateChart ignored, WebView destroyed")
         }
     }
 }
@@ -412,7 +382,9 @@ internal class ChartViewport(initial: DoubleArray? = null) {
 }
 
 /**
- * Monta o JSON que o `updateChart` do `chart.html` recebe, já escapado para ir entre aspas simples.
+ * Monta o JSON que o `updateChart` do `chart.html` recebe. Vai à página como literal de objeto,
+ * `updateChart(<json>)`, sem aspas em volta: o JSON já escapa aspas e barras dentro dos textos, e um
+ * nome de padrão com apóstrofo ou barra invertida não fecha literal nenhum nem roda como JavaScript.
  *
  * @param viewport `[xStart, xEnd]` a repor na primeira carga de um WebView novo, como o recriado
  * pelo giro; `null` deixa o gráfico no enquadramento padrão.
@@ -461,6 +433,5 @@ fun List<Candlestick>.toChartPayload(
             })
         }
     }
-    // Escape quotes to safely pass as a single-quoted JS string literal
-    return payload.toString().replace("\"", "\\\"")
+    return payload.toString()
 }
