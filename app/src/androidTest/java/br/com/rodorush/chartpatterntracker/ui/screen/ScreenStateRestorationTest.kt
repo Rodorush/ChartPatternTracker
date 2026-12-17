@@ -56,12 +56,12 @@ class ScreenStateRestorationTest {
                 LoginScreen(onNavigateToRegister = {}, onSignedIn = {})
             }
         }
-        campo("Email").performTextInput("giro@exemplo.com")
+        campo(R.string.email).performTextInput("giro@exemplo.com")
         campo(R.string.password).performTextInput("segredo1")
 
         tester.emulateSavedInstanceStateRestore()
 
-        campo("Email").assert(hasText("giro@exemplo.com"))
+        campo(R.string.email).assert(hasText("giro@exemplo.com"))
         campo(R.string.password).assertVazio()
     }
 
@@ -74,7 +74,7 @@ class ScreenStateRestorationTest {
             }
         }
         campo(R.string.name).performTextInput("Giro Teste")
-        campo("Email").performTextInput("giro@exemplo.com")
+        campo(R.string.email).performTextInput("giro@exemplo.com")
         campo(R.string.password).performTextInput("segredo1")
         campo(R.string.confirm_the_password).performTextInput("segredo1")
         rule.onNode(isToggleable()).performClick()
@@ -82,7 +82,7 @@ class ScreenStateRestorationTest {
         tester.emulateSavedInstanceStateRestore()
 
         campo(R.string.name).assert(hasText("Giro Teste"))
-        campo("Email").assert(hasText("giro@exemplo.com"))
+        campo(R.string.email).assert(hasText("giro@exemplo.com"))
         campo(R.string.password).assertVazio()
         campo(R.string.confirm_the_password).assertVazio()
         rule.onNode(isToggleable()).assertIsOn()

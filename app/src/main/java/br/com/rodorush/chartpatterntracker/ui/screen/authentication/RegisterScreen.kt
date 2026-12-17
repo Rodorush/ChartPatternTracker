@@ -143,7 +143,7 @@ fun RegisterScreen(
 
             // Campo Email
             SignInInputField(
-                label = "Email",
+                label = stringResource(R.string.email),
                 placeholder = stringResource(R.string.email_example),
                 value = email,
                 onValueChange = { email = it }

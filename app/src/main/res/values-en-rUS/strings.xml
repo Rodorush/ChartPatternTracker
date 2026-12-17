@@ -10,6 +10,7 @@
     <string name="logout">Logout</string>
     <string name="splash_slogan">Get ready to discover new opportunities</string>
     <string name="sign_in_your_account">Sign in your account</string>
+    <string name="email">Email</string>
     <string name="password">Password</string>
     <string name="sign_in">SIGN IN</string>
     <string name="or_sign_in_with">or sign in with</string>
@@ -74,6 +75,9 @@
     <string name="chart_pattern_description">Chart Pattern Description</string>
     <string name="logout_success">Session successfully ended</string>
     <string name="reliability">Reliability: %1$s</string>
+    <string name="pattern_load_error">Error loading: %1$s</string>
+    <string name="pattern_not_found">Pattern not found.</string>
+    <string name="pattern_invalid_id">Invalid or missing ID.</string>
     <string name="select_the_assets">Select the assets</string>
     <string name="search_assets">Search assets</string>
     <string name="step_2_of_3">Step 2 of 3</string>

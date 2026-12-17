@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,31 @@ import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
 import coil.request.ImageRequest
+import java.text.DecimalFormat
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
+
+/** Moeda de todo ativo listado: as cotações vêm da B3. */
+private val BRL: Currency = Currency.getInstance("BRL")
+
+/** Largura da coluna de preço: cabe `R$ 163.401,00` na fonte padrão. */
+private val PRICE_COLUMN_WIDTH = 104.dp
+
+/**
+ * Preço em reais no formato do [locale]: o valor é sempre em real, e o idioma só decide a
+ * posição do símbolo e os separadores, como `R$ 12,34` em pt-BR, `R$12.34` em en-US e
+ * `12,34 R$` em es-ES. O símbolo é sempre `R$`, porque o padrão do espanhol escreveria `BRL`.
+ * O espaço entre símbolo e número é o comum, e não o não separável do formatador: na coluna
+ * estreita, com fonte grande, a linha quebra ali, e não no meio do número.
+ */
+internal fun formatBrl(price: Double, locale: Locale): String {
+    val format = NumberFormat.getCurrencyInstance(locale).apply { currency = BRL }
+    (format as? DecimalFormat)?.let {
+        it.decimalFormatSymbols = it.decimalFormatSymbols.apply { currencySymbol = "R$" }
+    }
+    return format.format(price).replace('\u00A0', ' ').replace('\u202F', ' ')
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +91,7 @@ fun RealTimeQuotesScreen(
     }
 
     var searchText by rememberSaveable { mutableStateOf("") }
+    val locale = LocalConfiguration.current.locales[0]
 
     Scaffold(
         topBar = {
@@ -119,7 +146,7 @@ fun RealTimeQuotesScreen(
             ) {
                 Spacer(modifier = Modifier.width(40.dp))
                 Text(text = stringResource(R.string.ticker), modifier = Modifier.weight(1f))
-                Text(text = stringResource(R.string.last_price), modifier = Modifier.width(80.dp))
+                Text(text = stringResource(R.string.last_price), modifier = Modifier.width(PRICE_COLUMN_WIDTH))
                 Text(text = stringResource(R.string.change_percent), modifier = Modifier.width(80.dp))
                 Spacer(modifier = Modifier.width(40.dp))
             }
@@ -151,8 +178,8 @@ fun RealTimeQuotesScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "R$ %.2f".format(asset.lastPrice),
-                            modifier = Modifier.width(80.dp)
+                            text = formatBrl(asset.lastPrice, locale),
+                            modifier = Modifier.width(PRICE_COLUMN_WIDTH)
                         )
                         val changeColor = if (asset.changePercent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                         Text(
