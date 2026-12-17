@@ -291,7 +291,7 @@ fun ScreeningResultsScreen(
 
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        text = "Confiabilidade: ${result.reliability}",
+                                        text = stringResource(R.string.reliability, result.reliability),
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                     Image(

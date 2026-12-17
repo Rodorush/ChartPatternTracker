@@ -62,7 +62,8 @@ fun ChartPatternDetailScreen(
     val patternProvider = LocalPatternProvider.current
 
     var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Id do texto no strings.xml, resolvido na hora de desenhar, no idioma do app.
+    var errorRes by remember { mutableStateOf<Int?>(null) }
     var chartPattern by remember { mutableStateOf<PatternItem?>(null) }
     var imageUrl by remember { mutableStateOf<String?>(null) }
 
@@ -77,12 +78,12 @@ fun ChartPatternDetailScreen(
                         imageUrl = loadImageUrlFromStorage(patternId)
                     }
                 } else {
-                    errorMessage = "Padrão não encontrado."
+                    errorRes = R.string.pattern_not_found
                 }
                 isLoading = false
             }
         } else {
-            errorMessage = "ID inválido ou não informado."
+            errorRes = R.string.pattern_invalid_id
             isLoading = false
         }
     }
@@ -134,6 +135,7 @@ fun ChartPatternDetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val pattern = chartPattern
+            val error = errorRes
             when {
                 isLoading -> {
                     Box(
@@ -146,7 +148,7 @@ fun ChartPatternDetailScreen(
                     }
                 }
 
-                errorMessage != null -> {
+                error != null -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -154,7 +156,7 @@ fun ChartPatternDetailScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Erro ao carregar: $errorMessage",
+                            text = stringResource(R.string.pattern_load_error, stringResource(error)),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }

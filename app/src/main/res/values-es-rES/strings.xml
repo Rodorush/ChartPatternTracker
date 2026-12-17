@@ -10,6 +10,7 @@
     <string name="logout">Cerrar sesión</string>
     <string name="splash_slogan">Prepárate para descubrir nuevas oportunidades</string>
     <string name="sign_in_your_account">Inicia sesión en tu cuenta</string>
+    <string name="email">Correo electrónico</string>
     <string name="password">Contraseña</string>
     <string name="sign_in">INICIAR SESIÓN</string>
     <string name="or_sign_in_with">o inicia sesión con</string>
@@ -74,6 +75,9 @@
     <string name="chart_pattern_description">Descripción del Patrón de Gráfico</string>
     <string name="logout_success">Sesión cerrada con éxito</string>
     <string name="reliability">Fiabilidad: %1$s</string>
+    <string name="pattern_load_error">Error al cargar: %1$s</string>
+    <string name="pattern_not_found">Patrón no encontrado.</string>
+    <string name="pattern_invalid_id">ID no válido o no informado.</string>
     <string name="select_the_assets">Seleccione los activos</string>
     <string name="search_assets">Buscar activos</string>
     <string name="step_2_of_3">Paso 2 de 3</string>
