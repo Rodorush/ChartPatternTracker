@@ -261,11 +261,12 @@ class PatternDetectionTest {
     @Test
     fun allDetectors_returnEmptyForEmptyInput() {
         PatternDetectorRegistry.registeredIds().forEach { id ->
-            val detector = PatternDetectorRegistry.get(id)
-            assertTrue("Detector $id deveria existir", detector != null)
+            val detector = requireNotNull(PatternDetectorRegistry.get(id)) {
+                "Detector $id deveria existir"
+            }
             assertTrue(
                 "Detector $id deveria retornar vazio para lista vazia",
-                detector!!.detect(emptyList()).isEmpty()
+                detector.detect(emptyList()).isEmpty()
             )
         }
     }
