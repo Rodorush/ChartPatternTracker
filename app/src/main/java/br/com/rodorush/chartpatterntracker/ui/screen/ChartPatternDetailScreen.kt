@@ -133,6 +133,7 @@ fun ChartPatternDetailScreen(
                 .fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val pattern = chartPattern
             when {
                 isLoading -> {
                     Box(
@@ -159,9 +160,7 @@ fun ChartPatternDetailScreen(
                     }
                 }
 
-                chartPattern != null -> {
-                    val pattern = chartPattern!!
-
+                pattern != null -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
