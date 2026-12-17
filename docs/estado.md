@@ -46,7 +46,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Trocar os textos fixos da interface por strings nos três idiomas (nuNEg0aE): "Erro ao carregar:" no detalhe do padrão, "Confiabilidade:" nos resultados da varredura e o preço em "R$ %.2f" nas Cotações, que hoje sai sem o locale. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Trocar os textos fixos da interface por strings nos três idiomas (nuNEg0aE): "Erro ao carregar:" e as duas mensagens de erro do detalhe do padrão, "Confiabilidade:" nos resultados da varredura e o preço em "R$ %.2f" nas Cotações, que hoje sai sem o locale. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
