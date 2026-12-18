@@ -1,13 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older that API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Regras do Android 9 ao 11 (API 28 a 30), para o backup e para a transferência; do Android 12 em
+   diante vale o data_extraction_rules.xml. O app_prefs (AppPreferences.FILE_NAME) guarda o aceite
+   do aviso de risco, que vale para o aparelho, e fica de fora. Só com exclude, o resto continua.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="app_prefs.xml" />
 </full-backup-content>
