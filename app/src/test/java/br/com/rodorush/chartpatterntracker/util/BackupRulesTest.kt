@@ -1,5 +1,6 @@
 package br.com.rodorush.chartpatterntracker.util
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
@@ -29,11 +30,18 @@ class BackupRulesTest {
         assertTrue(excludesPrefs("backup_rules.xml", section = "full-backup-content"))
     }
 
+    @Test
+    fun `manifesto aponta as duas regras de backup`() {
+        // Sem os atributos, o Android ignora os XML e manda o app inteiro para o backup.
+        val application = parse("src/main/AndroidManifest.xml")
+            .getElementsByTagName("application").item(0) as Element
+        assertEquals("@xml/data_extraction_rules", application.getAttribute("android:dataExtractionRules"))
+        assertEquals("@xml/backup_rules", application.getAttribute("android:fullBackupContent"))
+    }
+
     /** Se a seção [section] de `res/xml/[rulesFile]` exclui o arquivo de [AppPreferences]. */
     private fun excludesPrefs(rulesFile: String, section: String): Boolean {
-        // O Gradle roda o teste de unidade no diretório do módulo (app/).
-        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-            .parse(File("src/main/res/xml/$rulesFile"))
+        val document = parse("src/main/res/xml/$rulesFile")
         val sections = document.getElementsByTagName(section)
         return (0 until sections.length).any { i ->
             val excludes = (sections.item(i) as Element).getElementsByTagName("exclude")
@@ -43,4 +51,7 @@ class BackupRulesTest {
             }
         }
     }
+
+    // O Gradle roda o teste de unidade no diretório do módulo (app/).
+    private fun parse(path: String) = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(path))
 }
