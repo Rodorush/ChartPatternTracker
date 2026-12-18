@@ -12,7 +12,7 @@ import com.google.firebase.firestore.Source
 /**
  * Padrões da coleção `candlestick_patterns`, lidos primeiro da cópia local do Firestore
  * ([readCacheFirst]): sem rede, a tela abre com ela. A lista usa a cópia só quando ela está
- * completa ([coversDetectors]).
+ * completa ([coversDetectors]) e traz só os padrões que têm detector ([withDetectors]).
  */
 class FirebasePatternProvider : PatternProvider {
     private val patterns get() = FirebaseFirestore.getInstance().collection("candlestick_patterns")
@@ -41,7 +41,15 @@ class FirebasePatternProvider : PatternProvider {
                         onRead(null)
                     }
             },
-            onResult = { onResult(it.orEmpty()) }
+            onResult = { loaded ->
+                val all = loaded.orEmpty()
+                val listed = all.withDetectors(PatternDetectorRegistry.registeredIds())
+                if (listed.size < all.size) {
+                    val dropped = all.map { it.id } - listed.map { it.id }.toSet()
+                    Log.i(TAG, "${dropped.size} padrões sem detector fora da lista: $dropped")
+                }
+                onResult(listed)
+            }
         )
     }
 
@@ -91,6 +99,16 @@ class FirebasePatternProvider : PatternProvider {
  */
 internal fun List<PatternItem>.coversDetectors(detectorIds: Collection<String>): Boolean =
     isNotEmpty() && map { it.id }.containsAll(detectorIds)
+
+/**
+ * A lista mostra só os padrões que o app detecta, na ordem em que vieram. O documento de um padrão
+ * novo entra no Firestore antes da versão que traz o detector, e nas versões anteriores ele seria
+ * marcado e nunca acharia nada.
+ */
+internal fun List<PatternItem>.withDetectors(detectorIds: Collection<String>): List<PatternItem> {
+    val ids = detectorIds.toSet()
+    return filter { it.id in ids }
+}
 
 /**
  * Entrega a cópia local quando ela existe e deixa a leitura no servidor só para atualizá-la para
