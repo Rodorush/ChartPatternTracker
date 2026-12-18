@@ -34,7 +34,7 @@ val appModule = module {
     single { CandlestickRepository(get<CandlestickDao>(), get<FirestoreService>()) }
 
     single<SharedPreferences> {
-        androidContext().getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        androidContext().getSharedPreferences(AppPreferences.FILE_NAME, Context.MODE_PRIVATE)
     }
 
     single { AppPreferences(get<SharedPreferences>()) }

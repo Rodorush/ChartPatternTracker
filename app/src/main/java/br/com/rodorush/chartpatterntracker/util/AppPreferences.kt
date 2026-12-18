@@ -5,7 +5,11 @@ import androidx.core.content.edit
 
 /**
  * Wrapper simples sobre [SharedPreferences] para flags locais do app.
- * Reaproveita o mesmo store "app_prefs" já registrado no Koin (ver di/AppModule.kt).
+ * Reaproveita o mesmo store [FILE_NAME] já registrado no Koin (ver di/AppModule.kt).
+ *
+ * O arquivo fica fora do Auto Backup e da transferência de aparelho (`res/xml/backup_rules.xml` e
+ * `res/xml/data_extraction_rules.xml`): o aceite vale para o aparelho, e quem reinstala o app ou
+ * troca de aparelho vê o aviso de novo. O que mais se gravar nele também não volta.
  */
 class AppPreferences(private val prefs: SharedPreferences) {
 
@@ -27,8 +31,11 @@ class AppPreferences(private val prefs: SharedPreferences) {
     /** Se a conta [uid] ainda precisa aceitar o aviso de risco neste aparelho. */
     fun needsDisclaimer(uid: String?): Boolean = needsDisclaimer(disclaimerAcceptedUids, uid)
 
-    private companion object {
-        const val KEY_DISCLAIMER_ACCEPTED_UIDS = "disclaimer_accepted_uids"
+    companion object {
+        /** Nome do arquivo de [SharedPreferences]; as regras de backup o excluem como `app_prefs.xml`. */
+        const val FILE_NAME = "app_prefs"
+
+        private const val KEY_DISCLAIMER_ACCEPTED_UIDS = "disclaimer_accepted_uids"
     }
 }
 
