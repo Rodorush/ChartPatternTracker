@@ -73,4 +73,23 @@ class CacheFirstReadTest {
         assertFalse(patterns().coversDetectors(detectorIds))
         assertFalse(patterns().coversDetectors(emptyList()))
     }
+
+    @Test
+    fun `padrao sem detector fica fora da lista`() {
+        val listed = patterns("49", "99", "1").withDetectors(detectorIds)
+
+        assertEquals(listOf("49", "1"), listed.map { it.id })
+    }
+
+    @Test
+    fun `lista so com padroes detectados fica inteira`() {
+        val listed = patterns("9", "1", "49").withDetectors(detectorIds)
+
+        assertEquals(listOf("9", "1", "49"), listed.map { it.id })
+    }
+
+    @Test
+    fun `lista sem padrao detectado fica vazia`() {
+        assertTrue(patterns("98", "99").withDetectors(detectorIds).isEmpty())
+    }
 }
