@@ -20,10 +20,11 @@ const MAX_QUOTE_LIST_PAGES = 10;
 
 /**
  * Por quanto tempo a instância serve a lista completa sem ir de novo à
- * Brapi. A tela de cotações do app mostra o preço da lista como atual, e no
- * plano gratuito do token a Brapi atualiza a cotação a cada 30 min: um prazo
- * menor gastaria o teto diário de consultas (`BRAPI_DAILY_LIMIT`) sem trazer
- * preço novo. Ao mudar o plano, acompanhar a frequência dele.
+ * Brapi. A tela de cotações do app mostra o preço da lista com o horário da
+ * leitura (`fetchedAt`), e no plano gratuito do token a Brapi atualiza a
+ * cotação a cada 30 min: um prazo menor gastaria o teto diário de consultas
+ * (`BRAPI_DAILY_LIMIT`) sem trazer preço novo. Ao mudar o plano, acompanhar a
+ * frequência dele, e o atraso que o app avisa (`QUOTE_DELAY_MINUTES`).
  */
 const LIST_CACHE_TTL_MS = 30 * 60 * 1000;
 
@@ -74,6 +75,9 @@ function toQuote(item) {
  * na virada da página ainda pode faltar. Por isso a resposta traz o
  * `totalCount` da última página, para quem chama avisar a lista menor.
  *
+ * O `fetchedAt` é o instante em que a 1ª página foi pedida, igual na lista
+ * completa e na incompleta: o app o mostra como o horário da cotação.
+ *
  * A lista para antes da última página, com `complete: false` e as páginas já
  * lidas, quando uma página depois da 1ª falha ou vem sem `stocks`, quando uma
  * página vem vazia com `hasNextPage` ou quando a lista passa de
@@ -81,17 +85,20 @@ function toQuote(item) {
  *
  * @param {function(number): Promise<Object>} fetchPage busca o corpo da
  * página pedida, contada a partir de 1.
+ * @param {function(): number} now relógio, em ms epoch.
  * @return {Promise<{stocks: Array<Object>, complete: boolean,
- *   totalCount: ?number, reason: ?string, error: ?Error}>} os ativos, se a
- *   lista chegou à última página, o `totalCount` dela e, na lista
- *   incompleta, o motivo e a falha da página, quando houve.
+ *   totalCount: ?number, fetchedAt: number, reason: ?string,
+ *   error: ?Error}>} os ativos, se a lista chegou à última página, o
+ *   `totalCount` dela, o instante da leitura e, na lista incompleta, o motivo
+ *   e a falha da página, quando houve.
  * @throws {Error} a falha da 1ª página, ou a 1ª página sem `stocks`.
  */
-async function fetchAllQuotePages(fetchPage) {
+async function fetchAllQuotePages(fetchPage, now = Date.now) {
+  const fetchedAt = now();
   const stocks = [];
   const seen = new Set();
   const incomplete = (reason, error = null) =>
-    ({stocks, complete: false, totalCount: null, reason, error});
+    ({stocks, complete: false, totalCount: null, fetchedAt, reason, error});
 
   for (let page = 1; page <= MAX_QUOTE_LIST_PAGES; page++) {
     let response;
@@ -119,6 +126,7 @@ async function fetchAllQuotePages(fetchPage) {
         stocks,
         complete: true,
         totalCount: typeof total === "number" ? total : null,
+        fetchedAt,
         reason: null,
         error: null,
       };
@@ -139,14 +147,19 @@ async function fetchAllQuotePages(fetchPage) {
  * esperada.
  *
  * @param {Object} list a lista, no formato de `fetchAllQuotePages`.
- * @return {{stocks: Array<Object>, complete: boolean}} a resposta.
+ * @return {{stocks: Array<Object>, complete: boolean, fetchedAt: number}} a
+ *   resposta, com o instante da leitura na Brapi em ms epoch.
  * @throws {BrapiLimitError} a recusa da página, quando o teto parou a lista.
  */
 function toListResponse(list) {
   if (!list.complete && list.error instanceof BrapiLimitError) {
     throw list.error;
   }
-  return {stocks: list.stocks, complete: list.complete};
+  return {
+    stocks: list.stocks,
+    complete: list.complete,
+    fetchedAt: list.fetchedAt,
+  };
 }
 
 /**

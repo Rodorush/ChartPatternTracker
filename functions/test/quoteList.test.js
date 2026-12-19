@@ -142,19 +142,49 @@ test("falha depois da primeira página deixa a lista incompleta", async () => {
   assert.equal(list.error, failure);
 });
 
-test("a lista completa vai ao app só com stocks e complete", () => {
+test("a lista leva o instante em que a 1ª página foi pedida", async () => {
+  let clock = 1000;
+  const list = await fetchAllQuotePages(async (n) => {
+    clock += 500;
+    return n === 1 ?
+      page([PETR], {hasNextPage: true}) :
+      page([VALE], {hasNextPage: false});
+  }, () => clock);
+  assert.equal(list.complete, true);
+  assert.equal(list.fetchedAt, 1000);
+});
+
+test("a lista incompleta também leva o instante da leitura", async () => {
+  const list = await fetchAllQuotePages(async (n) => {
+    if (n === 1) return page([PETR], {hasNextPage: true});
+    throw new Error("sem rede");
+  }, () => 2000);
+  assert.equal(list.complete, false);
+  assert.equal(list.fetchedAt, 2000);
+});
+
+test("sem relógio a lista usa o instante atual", async () => {
+  const before = Date.now();
+  const list = await fetchAllQuotePages(async () => page([PETR]));
+  assert.ok(list.fetchedAt >= before && list.fetchedAt <= Date.now());
+});
+
+test("a lista completa vai ao app com stocks, complete e fetchedAt", () => {
   const list = {
-    stocks: [PETR], complete: true, totalCount: 1, reason: null, error: null,
+    stocks: [PETR], complete: true, totalCount: 1, fetchedAt: 1000,
+    reason: null, error: null,
   };
-  assert.deepEqual(toListResponse(list), {stocks: [PETR], complete: true});
+  assert.deepEqual(
+      toListResponse(list), {stocks: [PETR], complete: true, fetchedAt: 1000});
 });
 
 test("a lista parada por outra falha vai ao app incompleta", () => {
   const list = {
-    stocks: [PETR], complete: false, totalCount: null,
+    stocks: [PETR], complete: false, totalCount: null, fetchedAt: 1000,
     reason: "Falhou a página 2", error: new Error("sem rede"),
   };
-  assert.deepEqual(toListResponse(list), {stocks: [PETR], complete: false});
+  assert.deepEqual(
+      toListResponse(list), {stocks: [PETR], complete: false, fetchedAt: 1000});
 });
 
 test("a lista parada pelo teto depois da 1ª página vira a recusa", async () => {

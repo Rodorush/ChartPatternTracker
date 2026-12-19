@@ -117,10 +117,12 @@ const cache = createListCache({
  * `LIST_RETRY_MS` (`createListCache`), e a lista servida desse cache não
  * conta no teto.
  *
- * Responde `{stocks, complete}`, cada ativo com `stock`, `name`, `close`,
- * `change` e `logo`. `complete` é `false` quando a lista parou antes da
- * última página (`fetchAllQuotePages`); o app então não a guarda no lugar da
- * cópia salva. Quando o teto recusa uma página, na 1ª ou depois dela
+ * Responde `{stocks, complete, fetchedAt}`, cada ativo com `stock`, `name`,
+ * `close`, `change` e `logo`. `fetchedAt` é o instante da leitura na Brapi,
+ * em ms epoch, também quando a lista vem do cache da instância: o app o
+ * mostra como o horário da cotação. `complete` é `false` quando a lista parou
+ * antes da última página (`fetchAllQuotePages`); o app então não a guarda no
+ * lugar da cópia salva. Quando o teto recusa uma página, na 1ª ou depois dela
  * (`toListResponse`), a resposta é `resource-exhausted`, com o mesmo
  * `details` da recusa por cota da `updateCandlesticks`
  * (`quotaRefusalDetails`). Sem lista nenhuma por outra falha da 1ª página, a
