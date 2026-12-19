@@ -96,7 +96,7 @@ fun MainScreen(
 @Composable
 fun ButtonMenuItem(
     texResId: Int,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
