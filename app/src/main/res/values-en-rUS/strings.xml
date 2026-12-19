@@ -3,7 +3,10 @@
     <string name="app_name">Chart Pattern Tracker</string>
     <string name="main_menu">MAIN MENU</string>
     <string name="pattern_tracker">Pattern Tracker</string>
-    <string name="real_time_quotes">Real-Time Quotes</string>
+    <string name="quotes">Quotes</string>
+    <string name="quotes_updated_at_time">Updated at %1$s</string>
+    <string name="quotes_updated_at_date_time">Updated on %1$s</string>
+    <string name="quotes_delay_notice">Quotes delayed by about %1$d min</string>
     <string name="logout">Logout</string>
     <string name="splash_slogan">Get ready to discover new opportunities</string>
     <string name="sign_in_your_account">Sign in your account</string>

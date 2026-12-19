@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -31,6 +32,9 @@ class AssetListTest {
 
     private fun quote(ticker: String) =
         StockQuote(ticker, "Nome $ticker", 10.0, 1.5, "https://icons.brapi.dev/icons/$ticker.svg")
+
+    /** Lista do servidor, lida da Brapi em [READ_AT]. */
+    private fun serverList(vararg stocks: StockQuote) = QuoteList(stocks.toList(), READ_AT)
 
     @Before
     fun setUp() {
@@ -70,9 +74,9 @@ class AssetListTest {
 
     @Test
     fun `lista do servidor e devolvida e gravada`() = runTest {
-        val result = loadQuoteList({ listOf(petr) }, cache, useLastLoad = true)
+        val result = loadQuoteList({ serverList(petr) }, cache, useLastLoad = true)
 
-        assertEquals(listOf(petr), result)
+        assertEquals(listOf(petr), result.stocks)
         assertEquals(listOf(petr), cache.load())
     }
 
@@ -81,9 +85,9 @@ class AssetListTest {
         // Um diretório no lugar do arquivo faz o rename do temporário falhar.
         assertTrue(file.mkdir())
 
-        val result = loadQuoteList({ listOf(petr) }, cache, useLastLoad = false)
+        val result = loadQuoteList({ serverList(petr) }, cache, useLastLoad = false)
 
-        assertEquals(listOf(petr), result)
+        assertEquals(listOf(petr), result.stocks)
     }
 
     @Test
@@ -91,9 +95,9 @@ class AssetListTest {
         // Sem serializeSpecialFloatingPointValues, o Gson recusa NaN com IllegalArgumentException.
         val semPreco = petr.copy(close = Double.NaN)
 
-        val result = loadQuoteList({ listOf(semPreco) }, cache, useLastLoad = false)
+        val result = loadQuoteList({ serverList(semPreco) }, cache, useLastLoad = false)
 
-        assertEquals(listOf(semPreco), result)
+        assertEquals(listOf(semPreco), result.stocks)
     }
 
     @Test
@@ -102,23 +106,23 @@ class AssetListTest {
 
         val result = loadQuoteList({ throw IOException("sem rede") }, cache, useLastLoad = true)
 
-        assertEquals(listOf(petr, vale), result)
+        assertEquals(listOf(petr, vale), result.stocks)
     }
 
     @Test
     fun `falha do servidor sem lista salva devolve vazia`() = runTest {
         val result = loadQuoteList({ throw IOException("sem rede") }, cache, useLastLoad = true)
 
-        assertTrue(result.isEmpty())
+        assertTrue(result.stocks.isEmpty())
     }
 
     @Test
     fun `lista vazia do servidor devolve a ultima carga sem apaga-la`() = runTest {
         cache.save(listOf(petr))
 
-        val result = loadQuoteList({ emptyList() }, cache, useLastLoad = true)
+        val result = loadQuoteList({ serverList() }, cache, useLastLoad = true)
 
-        assertEquals(listOf(petr), result)
+        assertEquals(listOf(petr), result.stocks)
         assertEquals(listOf(petr), cache.load())
     }
 
@@ -128,12 +132,12 @@ class AssetListTest {
 
         val result = loadQuoteList({ throw IOException("sem rede") }, cache, useLastLoad = false)
 
-        assertTrue(result.isEmpty())
+        assertTrue(result.stocks.isEmpty())
     }
 
     @Test
     fun `sem useLastLoad a lista do servidor tambem e gravada`() = runTest {
-        loadQuoteList({ listOf(vale) }, cache, useLastLoad = false)
+        loadQuoteList({ serverList(vale) }, cache, useLastLoad = false)
 
         assertEquals(listOf(vale), cache.load())
     }
@@ -145,12 +149,12 @@ class AssetListTest {
             """{"stock":"PETR4","name":"Petrobras"}]}"""
         val fromServer = Gson().fromJson(json, QuoteListResponse::class.java).stocks.orEmpty()
 
-        val direct = loadQuoteList({ fromServer }, cache, useLastLoad = true)
-        assertEquals(listOf("PETR4"), direct.map { it.stock })
+        val direct = loadQuoteList({ QuoteList(fromServer, READ_AT) }, cache, useLastLoad = true)
+        assertEquals(listOf("PETR4"), direct.stocks.map { it.stock })
 
         file.writeText(json)
         val saved = loadQuoteList({ throw IOException("sem rede") }, cache, useLastLoad = true)
-        assertEquals(listOf("PETR4"), saved.map { it.stock })
+        assertEquals(listOf("PETR4"), saved.stocks.map { it.stock })
     }
 
     @Test
@@ -171,7 +175,7 @@ class AssetListTest {
 
         val result = loadQuoteList({ incompleteList() }, cache, useLastLoad = true)
 
-        assertEquals(listOf(petr, vale, wege), result)
+        assertEquals(listOf(petr, vale, wege), result.stocks)
         assertEquals(listOf(petr, vale, wege), cache.load())
     }
 
@@ -179,7 +183,7 @@ class AssetListTest {
     fun `lista incompleta sem lista salva vai para a tela sem ser gravada`() = runTest {
         val result = loadQuoteList({ incompleteList() }, cache, useLastLoad = true)
 
-        assertEquals(listOf(petr), result)
+        assertEquals(listOf(petr), result.stocks)
         assertFalse(file.exists())
     }
 
@@ -189,7 +193,7 @@ class AssetListTest {
 
         val result = loadQuoteList({ incompleteList() }, cache, useLastLoad = false)
 
-        assertEquals(listOf(petr), result)
+        assertEquals(listOf(petr), result.stocks)
         assertEquals(listOf(vale, wege), cache.load())
     }
 
@@ -199,7 +203,7 @@ class AssetListTest {
 
         val result = loadQuoteList({ throw QuoteListRefusedException() }, cache, useLastLoad = true)
 
-        assertEquals(listOf(petr, vale), result)
+        assertEquals(listOf(petr, vale), result.stocks)
         assertEquals(listOf(petr, vale), cache.load())
     }
 
@@ -209,10 +213,50 @@ class AssetListTest {
 
         val result = loadQuoteList({ throw QuoteListRefusedException() }, cache, useLastLoad = false)
 
-        assertTrue(result.isEmpty())
+        assertTrue(result.stocks.isEmpty())
         assertEquals(listOf(petr), cache.load())
     }
 
+    @Test
+    fun `lista do servidor leva o instante da leitura`() = runTest {
+        val result = loadQuoteList({ serverList(petr) }, cache, useLastLoad = false)
+
+        assertEquals(READ_AT, result.fetchedAt)
+    }
+
+    @Test
+    fun `lista salva vem sem instante, porque o arquivo nao guarda o horario`() = runTest {
+        cache.save(listOf(petr))
+
+        val result = loadQuoteList({ throw IOException("sem rede") }, cache, useLastLoad = true)
+
+        assertEquals(listOf(petr), result.stocks)
+        assertNull(result.fetchedAt)
+    }
+
+    @Test
+    fun `lista parcial leva o instante da resposta incompleta`() = runTest {
+        val result = loadQuoteList({ incompleteList() }, cache, useLastLoad = false)
+
+        assertEquals(listOf(petr), result.stocks)
+        assertEquals(READ_AT, result.fetchedAt)
+    }
+
+    @Test
+    fun `lista salva no lugar da parcial vem sem o instante da parcial`() = runTest {
+        cache.save(listOf(vale))
+
+        val result = loadQuoteList({ incompleteList() }, cache, useLastLoad = true)
+
+        assertEquals(listOf(vale), result.stocks)
+        assertNull(result.fetchedAt)
+    }
+
     private fun incompleteList(): Nothing =
-        throw IncompleteQuoteListException(listOf(petr), "lista parou na página 2")
+        throw IncompleteQuoteListException(listOf(petr), "lista parou na página 2", fetchedAt = READ_AT)
+
+    private companion object {
+        /** 19/12/2026 14:32 em Brasília. */
+        const val READ_AT = 1_797_701_520_000L
+    }
 }
