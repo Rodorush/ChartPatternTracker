@@ -3,7 +3,10 @@
     <string name="app_name">Rastreador de Patrones Gráficos</string>
     <string name="main_menu">MENÚ PRINCIPAL</string>
     <string name="pattern_tracker">Rastreador de Patrones Gráficos</string>
-    <string name="real_time_quotes">Cotizaciones en Tiempo Real</string>
+    <string name="quotes">Cotizaciones</string>
+    <string name="quotes_updated_at_time">Actualizado a las %1$s</string>
+    <string name="quotes_updated_at_date_time">Actualizado el %1$s</string>
+    <string name="quotes_delay_notice">Cotizaciones con un retraso de unos %1$d min</string>
     <string name="logout">Cerrar sesión</string>
     <string name="splash_slogan">Prepárate para descubrir nuevas oportunidades</string>
     <string name="sign_in_your_account">Inicia sesión en tu cuenta</string>

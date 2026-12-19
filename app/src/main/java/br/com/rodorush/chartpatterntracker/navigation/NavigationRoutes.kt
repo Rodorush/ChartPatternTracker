@@ -20,7 +20,7 @@ sealed class Screen(val route: String) {
             return "chart_detail/$ticker/$timeframe?patternId=$idPart&detectPatterns=$detectPatterns"
         }
     }
-    object RealTimeQuotes : Screen("real_time_quotes")
+    object Quotes : Screen("quotes")
     object Settings : Screen("settings") // Nova rota para Settings
     object Profile : Screen("profile") // Gestão de conta (NF-03b/c/d/e)
     object Disclaimer : Screen("disclaimer?readOnly={readOnly}") { // Aviso de risco (NF-05)

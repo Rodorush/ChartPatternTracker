@@ -74,7 +74,7 @@ fun SelectAssetsScreen(
     val selectedAssets by viewModel.selectedAssets.collectAsState()
 
     LaunchedEffect(Unit) {
-        assetsProvider.fetchAssets(useLastLoad = true) { loadedAssets ->
+        assetsProvider.fetchAssets(useLastLoad = true) { loadedAssets, _ ->
             val filtered = loadedAssets.filterNot { it.ticker.endsWith("F", ignoreCase = true) }
             assets = filtered.sortedBy { it.ticker }
             Log.d(

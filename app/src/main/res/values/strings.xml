@@ -2,7 +2,10 @@
     <string name="app_name">Rastreador de Padrões Gráficos</string>
     <string name="main_menu">MENU PRINCIPAL</string>
     <string name="pattern_tracker">Rastreador de Padrões Gráficos</string>
-    <string name="real_time_quotes">Cotações em Tempo Real</string>
+    <string name="quotes">Cotações</string>
+    <string name="quotes_updated_at_time">Atualizado às %1$s</string>
+    <string name="quotes_updated_at_date_time">Atualizado em %1$s</string>
+    <string name="quotes_delay_notice">Cotações com atraso de cerca de %1$d min</string>
     <string name="logout">Sair</string>
     <string name="splash_slogan">Prepare-se para descobrir novas oportunidades</string>
     <string name="sign_in_your_account">Faça login na sua conta</string>

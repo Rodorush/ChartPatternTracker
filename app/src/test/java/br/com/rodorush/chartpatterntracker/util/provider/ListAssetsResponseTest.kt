@@ -2,6 +2,7 @@ package br.com.rodorush.chartpatterntracker.util.provider
 
 import br.com.rodorush.chartpatterntracker.api.StockQuote
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,7 +23,7 @@ class ListAssetsResponseTest {
     fun `lista completa vira os ativos`() {
         val result = parseListAssetsResponse(mapOf("stocks" to listOf(petrItem), "complete" to true))
 
-        assertEquals(listOf(petr), result)
+        assertEquals(listOf(petr), result.stocks)
     }
 
     @Test
@@ -32,8 +33,8 @@ class ListAssetsResponseTest {
 
         val result = parseListAssetsResponse(mapOf("stocks" to listOf(item), "complete" to true))
 
-        assertEquals(37.0, result.single().close)
-        assertEquals(2.0, result.single().change)
+        assertEquals(37.0, result.stocks.single().close)
+        assertEquals(2.0, result.stocks.single().change)
     }
 
     @Test
@@ -42,7 +43,7 @@ class ListAssetsResponseTest {
 
         val result = parseListAssetsResponse(mapOf("stocks" to listOf(item), "complete" to true))
 
-        assertEquals(listOf(StockQuote("XPTO3", "", null, null, null)), result)
+        assertEquals(listOf(StockQuote("XPTO3", "", null, null, null)), result.stocks)
     }
 
     @Test
@@ -58,7 +59,7 @@ class ListAssetsResponseTest {
 
         val result = parseListAssetsResponse(mapOf("stocks" to items, "complete" to true))
 
-        assertEquals(listOf(petr), result)
+        assertEquals(listOf(petr), result.stocks)
     }
 
     @Test
@@ -75,7 +76,46 @@ class ListAssetsResponseTest {
     fun `lista vazia e completa volta vazia`() {
         val result = parseListAssetsResponse(mapOf("stocks" to emptyList<Any>(), "complete" to true))
 
-        assertTrue(result.isEmpty())
+        assertTrue(result.stocks.isEmpty())
+    }
+
+    @Test
+    fun `fetchedAt da resposta vira o instante da leitura, de qualquer tipo numerico`() {
+        // O SDK entrega o número sem casas decimais como Integer, Long ou Double.
+        for (value in listOf<Number>(READ_AT, READ_AT.toDouble())) {
+            val result = parseListAssetsResponse(
+                mapOf("stocks" to listOf(petrItem), "complete" to true, "fetchedAt" to value)
+            )
+
+            assertEquals("$value", READ_AT, result.fetchedAt)
+        }
+        val small = parseListAssetsResponse(
+            mapOf("stocks" to listOf(petrItem), "complete" to true, "fetchedAt" to 1000)
+        )
+        assertEquals(1000L, small.fetchedAt)
+    }
+
+    @Test
+    fun `fetchedAt ausente, de outro tipo ou nao positivo vira nulo`() {
+        val withoutField = parseListAssetsResponse(mapOf("stocks" to listOf(petrItem), "complete" to true))
+        assertNull(withoutField.fetchedAt)
+
+        for (value in listOf<Any?>(null, "1797701520000", 0, -5L)) {
+            val result = parseListAssetsResponse(
+                mapOf("stocks" to listOf(petrItem), "complete" to true, "fetchedAt" to value)
+            )
+
+            assertNull("$value", result.fetchedAt)
+        }
+    }
+
+    @Test
+    fun `lista incompleta leva o fetchedAt da resposta`() {
+        val failure = failureOf(
+            mapOf("stocks" to listOf(petrItem), "complete" to false, "fetchedAt" to READ_AT)
+        )
+
+        assertEquals(READ_AT, (failure as? IncompleteQuoteListException)?.fetchedAt)
     }
 
     @Test
@@ -89,5 +129,9 @@ class ListAssetsResponseTest {
         for (data in invalid) {
             assertTrue("$data", failureOf(data) is IllegalStateException)
         }
+    }
+
+    private companion object {
+        const val READ_AT = 1_797_701_520_000L
     }
 }

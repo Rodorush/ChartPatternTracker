@@ -21,7 +21,7 @@ import br.com.rodorush.chartpatterntracker.ui.screen.SelectAssetsScreen
 import br.com.rodorush.chartpatterntracker.ui.screen.SelectChartPatternScreen
 import br.com.rodorush.chartpatterntracker.ui.screen.SelectTimeframesScreen
 import br.com.rodorush.chartpatterntracker.ui.screen.SettingsScreen
-import br.com.rodorush.chartpatterntracker.ui.screen.RealTimeQuotesScreen
+import br.com.rodorush.chartpatterntracker.ui.screen.QuotesScreen
 import br.com.rodorush.chartpatterntracker.util.AppPreferences
 import br.com.rodorush.chartpatterntracker.util.LocalAssetsProvider
 import br.com.rodorush.chartpatterntracker.util.LocalAuthProvider
@@ -71,8 +71,8 @@ fun AppNavHost(
                 onNavigateToSelectChartPattern = {
                     navController.navigate(Screen.SelectChartPattern.route)
                 },
-                onNavigateToRealTimeQuotes = {
-                    navController.navigate(Screen.RealTimeQuotes.route)
+                onNavigateToQuotes = {
+                    navController.navigate(Screen.Quotes.route)
                 },
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
@@ -115,9 +115,9 @@ fun AppNavHost(
             }
         }
 
-        composable(Screen.RealTimeQuotes.route) { backStackEntry ->
+        composable(Screen.Quotes.route) { backStackEntry ->
             CompositionLocalProvider(LocalAssetsProvider provides koinInject<AssetsProvider>()) {
-                RealTimeQuotesScreen(
+                QuotesScreen(
                     onNavigateBack = { navController.popBackStackFrom(backStackEntry) },
                     onRowClick = { ticker ->
                         navController.navigate(Screen.ChartDetail.createRoute(ticker, "1d", null, false))

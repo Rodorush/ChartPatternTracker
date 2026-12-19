@@ -24,13 +24,16 @@ class FirebaseAssetsProvider internal constructor(
     private val cache: AssetListCache
 ) : AssetsProvider {
 
-    override suspend fun fetchAssets(useLastLoad: Boolean, onResult: (List<AssetItem>) -> Unit) {
-        val stocks = loadQuoteList(
+    override suspend fun fetchAssets(
+        useLastLoad: Boolean,
+        onResult: (assets: List<AssetItem>, fetchedAt: Long?) -> Unit
+    ) {
+        val list = loadQuoteList(
             fromServer = ::callListAssets,
             cache = cache,
             useLastLoad = useLastLoad
         )
-        onResult(stocks.map { it.toAssetItem() })
+        onResult(list.stocks.map { it.toAssetItem() }, list.fetchedAt)
     }
 
     /**
@@ -39,7 +42,7 @@ class FirebaseAssetsProvider internal constructor(
      * @throws IllegalStateException quando a resposta não traz a lista
      * ([parseListAssetsResponse]) ou quando a Task do Firebase é cancelada com a coroutine ativa.
      */
-    private suspend fun callListAssets(): List<StockQuote> {
+    private suspend fun callListAssets(): QuoteList {
         val result = try {
             Firebase.functions.getHttpsCallable("listAssets").call().await()
         } catch (e: CancellationException) {
@@ -53,23 +56,39 @@ class FirebaseAssetsProvider internal constructor(
 }
 
 /**
- * Ativos da resposta da `listAssets`, `{stocks, complete}`. O item sem ticker fica de fora, e o
- * campo de outro tipo vira `null`, ou o nome vazio.
+ * Lista de ativos com o instante em que a `listAssets` a leu da Brapi.
  *
- * @throws IncompleteQuoteListException com os ativos da resposta, quando `complete` não é
- * `true`: a lista parou antes da última página do `/quote/list`.
+ * @property fetchedAt instante da leitura, em ms epoch. `null` quando não se sabe: na lista salva
+ * no aparelho, que não guarda o horário, e na resposta de uma versão da função sem o campo.
+ */
+internal data class QuoteList(
+    val stocks: List<StockQuote>,
+    val fetchedAt: Long?
+)
+
+/**
+ * Ativos da resposta da `listAssets`, `{stocks, complete, fetchedAt}`, com o instante da leitura
+ * na Brapi. O item sem ticker fica de fora, e o campo de outro tipo vira `null`, ou o nome vazio.
+ * O `fetchedAt` ausente, de outro tipo ou não positivo vira `null`.
+ *
+ * @throws IncompleteQuoteListException com os ativos e o instante da resposta, quando `complete`
+ * não é `true`: a lista parou antes da última página do `/quote/list`.
  * @throws IllegalStateException quando a resposta não é um objeto com a lista `stocks`.
  */
-internal fun parseListAssetsResponse(data: Any?): List<StockQuote> {
+internal fun parseListAssetsResponse(data: Any?): QuoteList {
     val response = data as? Map<*, *>
         ?: throw IllegalStateException("Resposta da listAssets sem objeto")
     val items = response["stocks"] as? List<*>
         ?: throw IllegalStateException("Resposta da listAssets sem lista de ativos")
     val stocks = items.mapNotNull { (it as? Map<*, *>)?.toStockQuote() }
+    // O SDK entrega o número sem casas decimais como Integer, Long ou Double, conforme o tamanho.
+    val fetchedAt = (response["fetchedAt"] as? Number)?.toLong()?.takeIf { it > 0 }
     if (response["complete"] != true) {
-        throw IncompleteQuoteListException(stocks, "listAssets devolveu a lista incompleta")
+        throw IncompleteQuoteListException(
+            stocks, "listAssets devolveu a lista incompleta", fetchedAt = fetchedAt
+        )
     }
-    return stocks
+    return QuoteList(stocks, fetchedAt)
 }
 
 /** Ativo do item da resposta, ou `null` quando falta o ticker. */
@@ -84,11 +103,15 @@ private fun Map<*, *>.toStockQuote(): StockQuote? {
     )
 }
 
-/** A lista parou antes da última página; [partial] traz os ativos já lidos. */
+/**
+ * A lista parou antes da última página; [partial] traz os ativos já lidos, e [fetchedAt], o
+ * instante da leitura na Brapi, quando a resposta o trouxe.
+ */
 internal class IncompleteQuoteListException(
     val partial: List<StockQuote>,
     message: String,
-    cause: Exception? = null
+    cause: Exception? = null,
+    val fetchedAt: Long? = null
 ) : Exception(message, cause)
 
 /**
@@ -113,22 +136,24 @@ internal class QuoteListRefusedException(
  * A falha do servidor chega ao Crashlytics, menos a recusa pelo teto diário
  * ([QuoteListRefusedException]), que é esperada e fica só no log.
  *
- * @param useLastLoad `false` para a tela que mostra o preço como atual: sem o servidor, a lista
- * volta vazia em vez de trazer os preços da última carga.
- * @return lista vazia quando nenhuma fonte tem ativos.
+ * @param useLastLoad `false` para a tela de cotações, que mostra o preço com o horário da
+ * leitura: sem o servidor, a lista volta vazia em vez de trazer os preços da última carga.
+ * @return a lista, vazia quando nenhuma fonte tem ativos. Leva o `fetchedAt` da resposta quando é
+ * a do servidor ou a parcial, e `null` quando é a salva, que não guarda o horário.
  */
 internal suspend fun loadQuoteList(
-    fromServer: suspend () -> List<StockQuote>,
+    fromServer: suspend () -> QuoteList,
     cache: AssetListCache,
     useLastLoad: Boolean
-): List<StockQuote> {
+): QuoteList {
     var failure: Exception? = null
     try {
-        val stocks = fromServer().withTicker()
+        val response = fromServer()
+        val stocks = response.stocks.withTicker()
         if (stocks.isNotEmpty()) {
             Log.d(TAG, "Carregados ${stocks.size} ativos da listAssets")
             saveQuietly(cache, stocks)
-            return stocks
+            return QuoteList(stocks, response.fetchedAt)
         }
     } catch (e: CancellationException) {
         throw e
@@ -137,7 +162,8 @@ internal suspend fun loadQuoteList(
     }
 
     val saved = if (useLastLoad) cache.load().withTicker() else emptyList()
-    val partial = (failure as? IncompleteQuoteListException)?.partial.orEmpty().withTicker()
+    val incomplete = failure as? IncompleteQuoteListException
+    val partial = incomplete?.partial.orEmpty().withTicker()
     when {
         // Sem a exceção: a recusa pelo teto é esperada e não vira evento no Crashlytics.
         failure is QuoteListRefusedException && saved.isNotEmpty() ->
@@ -157,7 +183,7 @@ internal suspend fun loadQuoteList(
         failure != null -> Log.e(TAG, "Erro ao carregar lista de ativos", failure)
         else -> Log.w(TAG, "listAssets devolveu a lista de ativos vazia")
     }
-    return saved.ifEmpty { partial }
+    return if (saved.isNotEmpty()) QuoteList(saved, null) else QuoteList(partial, incomplete?.fetchedAt)
 }
 
 /** A lista nova vale para esta tela mesmo quando não pôde ser guardada para a próxima. */

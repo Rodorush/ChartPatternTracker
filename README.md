@@ -121,8 +121,9 @@ A varredura em três passos e o que ela devolve:
 - Marcação automática das ocorrências detectadas. O gráfico mostra também a vela em formação e a transitória, sem destaque nelas.
 - Sem série para mostrar, um aviso no idioma do app diz o motivo: a série veio sem velas, o plano do token da Brapi não libera o tempo gráfico para o ativo, ou nenhuma fonte respondeu.
 
-### Cotações em tempo real
-- Tela `RealTimeQuotesScreen` para preços atualizados.
+### Cotações
+- Tela `QuotesScreen` com o último preço e a variação dos ativos da B3, em reais no formato do idioma do app. O toque numa linha abre o gráfico diário do ativo.
+- Abaixo do título, o horário em que a `listAssets` leu a lista da Brapi (só a hora quando é de hoje, data e hora quando é de outro dia) e o aviso de atraso de cerca de 30 min, o do plano gratuito do token. A Brapi pede que a cotação dos planos públicos não seja chamada de tempo real e venha com o horário do dado. O `/quote/list` não traz horário por item, então vale o da leitura. Sem o horário na resposta, a tela mostra só o aviso.
 
 ### Configurações
 - Modo de exibição de padrões (todos vs. apenas recentes). O "apenas recentes" mostra o padrão que termina na última vela fechada.
@@ -177,7 +178,7 @@ O projeto segue **MVVM + Clean Architecture**, com injeção de dependências vi
 │  • SelectTimeFrameScreen                                 │
 │  • ScreeningResultsScreen                                │
 │  • ChartDetailScreen                                     │
-│  • RealTimeQuotesScreen                                  │
+│  • QuotesScreen                                          │
 │  • SettingsScreen                                        │
 └──────────────────────────┬───────────────────────────────┘
                            ↓ (Koin DI)
@@ -272,7 +273,7 @@ A resposta substitui, no Firestore e no Room, o trecho da série que cobre: a ve
 
 O instante da leitura na Brapi acompanha a vela nas duas camadas: `fetchedAt` no documento do Firestore e `lastUpdated` na linha do Room. O calendário de pregões e a hora do fechamento estão em `model/B3Calendar.kt`.
 
-A lista de ativos da seleção e das cotações vem da Cloud Function `listAssets`, que junta as páginas do `/quote/list` da Brapi (ver [Cloud Functions](#cloud-functions)), e a última carga fica num arquivo do aparelho (`brapi_quote_list.json`, em `filesDir`). A lista que a função marca como incompleta não substitui a salva. Sem rede, a seleção de ativos abre com essa lista, e a varredura segue pelas camadas acima. A tela de cotações não usa a cópia, para não mostrar preço velho como atual. O código está em `util/provider/FirebaseAssetsProvider.kt`.
+A lista de ativos da seleção e das cotações vem da Cloud Function `listAssets`, que junta as páginas do `/quote/list` da Brapi (ver [Cloud Functions](#cloud-functions)), e a última carga fica num arquivo do aparelho (`brapi_quote_list.json`, em `filesDir`). A lista que a função marca como incompleta não substitui a salva. Sem rede, a seleção de ativos abre com essa lista, e a varredura segue pelas camadas acima. A tela de cotações não usa a cópia, que não guarda o horário da leitura, para não mostrar preço velho sem dizer de quando é. O código está em `util/provider/FirebaseAssetsProvider.kt`.
 
 A lista de padrões da seleção, a Descrição do Padrão e o nome do padrão no gráfico leem primeiro a cópia local do Firestore e abrem com ela, também sem rede. A leitura no servidor só atualiza a cópia para a próxima vez, então a edição de um documento de `candlestick_patterns` aparece na entrada seguinte. A lista usa a cópia só quando ela traz todos os padrões do `PatternDetectorRegistry`: a cópia parcial e a de antes de uma versão com padrão novo esperam o servidor, como a falta de cópia no aparelho. A lista mostra só os padrões que têm detector no registro: o documento de um padrão novo, criado antes da versão que traz o detector, fica de fora nas versões anteriores. O código está em `util/provider/FirebasePatternProvider.kt`.
 
@@ -473,7 +474,7 @@ O token da Brapi não vai para o log em nenhum nível: a função não registra 
 
 ### listAssets
 
-Chamada por `FirebaseAssetsProvider` para a seleção de ativos e a tela de cotações. Devolve `{stocks, complete}`, cada ativo com `stock`, `name`, `close`, `change` e `logo`.
+Chamada por `FirebaseAssetsProvider` para a seleção de ativos e a tela de cotações. Devolve `{stocks, complete, fetchedAt}`, cada ativo com `stock`, `name`, `close`, `change` e `logo`. O `fetchedAt` é o instante em que a 1ª página foi pedida à Brapi, em ms epoch, também quando a lista vem do cache da instância, e a tela de cotações o mostra como o horário do dado.
 
 1. Só atende usuário logado; chamada sem login recebe `unauthenticated`. O payload é ignorado.
 2. Busca todas as páginas do `/quote/list` da Brapi, de até 2.000 ativos, em ordem de nome, porque a ordem padrão, por volume, muda durante o pregão e faz um ativo trocar de página entre uma chamada e outra. Tira a entrada sem ticker e o ticker repetido (`functions/quoteList.js`). O token vai no cabeçalho `Authorization` e não entra no log.

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.rodorush.chartpatterntracker.R
 import br.com.rodorush.chartpatterntracker.model.AssetItem
@@ -45,6 +46,10 @@ import coil.decode.SvgDecoder
 import coil.request.ImageRequest
 import java.text.DecimalFormat
 import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Currency
 import java.util.Locale
 
@@ -69,22 +74,57 @@ internal fun formatBrl(price: Double, locale: Locale): String {
     return format.format(price).replace('\u00A0', ' ').replace('\u202F', ' ')
 }
 
+/**
+ * Atraso aproximado da cotação no plano gratuito do token da Brapi, em minutos, segundo a FAQ
+ * dela. Muda com o plano, junto com o `LIST_CACHE_TTL_MS` da `listAssets`
+ * (`functions/quoteList.js`).
+ */
+internal const val QUOTE_DELAY_MINUTES = 30
+
+/**
+ * Horário da leitura da lista na Brapi, já formatado.
+ *
+ * @property withDate `true` quando o texto leva a data, para a frase escolher entre "às" e "em".
+ */
+internal data class QuotesReadAt(val text: String, val withDate: Boolean)
+
+/**
+ * Horário da leitura da lista na Brapi no fuso [zone] e no formato curto do [locale]: só a hora
+ * quando a leitura é do mesmo dia de [now] nesse fuso, e data com hora quando é de outro dia, como
+ * a lista lida antes da meia-noite.
+ *
+ * @param fetchedAt instante da leitura, em ms epoch.
+ * @param now instante atual, em ms epoch.
+ */
+internal fun formatQuotesReadAt(fetchedAt: Long, now: Long, zone: ZoneId, locale: Locale): QuotesReadAt {
+    val readAt = Instant.ofEpochMilli(fetchedAt).atZone(zone)
+    val withDate = readAt.toLocalDate() != Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val formatter = if (withDate) {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+    } else {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    }
+    return QuotesReadAt(formatter.withLocale(locale).format(readAt), withDate)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RealTimeQuotesScreen(
+fun QuotesScreen(
     onNavigateBack: () -> Unit = {},
     onRowClick: (String) -> Unit = {},
     onNavigateToProfile: () -> Unit = {}
 ) {
     val assetsProvider = LocalAssetsProvider.current
     var assets by remember { mutableStateOf<List<AssetItem>>(emptyList()) }
+    var fetchedAt by remember { mutableStateOf<Long?>(null) }
     var isLoaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (!isLoaded) {
-            assetsProvider.fetchAssets { loadedAssets ->
+            assetsProvider.fetchAssets { loadedAssets, readAt ->
                 val filtered = loadedAssets.filterNot { it.ticker.endsWith("F", ignoreCase = true) }
                 assets = filtered.sortedBy { it.ticker }
+                fetchedAt = readAt
                 isLoaded = true
             }
         }
@@ -133,8 +173,33 @@ fun RealTimeQuotesScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = stringResource(R.string.real_time_quotes),
+                text = stringResource(R.string.quotes),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            // A Brapi pede que a cotação dos planos públicos venha com o horário do dado, e não
+            // como tempo real. O /quote/list não traz horário por item: vale o da leitura.
+            val readAt = fetchedAt?.takeIf { assets.isNotEmpty() }?.let {
+                formatQuotesReadAt(it, System.currentTimeMillis(), ZoneId.systemDefault(), locale)
+            }
+            val captionStyle = MaterialTheme.typography.bodySmall
+            val captionColor = MaterialTheme.colorScheme.onSurfaceVariant
+            if (readAt != null) {
+                Text(
+                    text = stringResource(
+                        if (readAt.withDate) R.string.quotes_updated_at_date_time else R.string.quotes_updated_at_time,
+                        readAt.text
+                    ),
+                    style = captionStyle,
+                    color = captionColor,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Text(
+                text = stringResource(R.string.quotes_delay_notice, QUOTE_DELAY_MINUTES),
+                style = captionStyle,
+                color = captionColor,
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))
 

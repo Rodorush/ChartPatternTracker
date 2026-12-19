@@ -38,7 +38,7 @@ import br.com.rodorush.chartpatterntracker.util.provider.mock.MockAuthProvider
 @Composable
 fun MainScreen(
     onNavigateToSelectChartPattern: () -> Unit,
-    onNavigateToRealTimeQuotes: () -> Unit,
+    onNavigateToQuotes: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
     onLogout: () -> Unit
 ) {
@@ -77,7 +77,7 @@ fun MainScreen(
             R.string.pattern_tracker,
             onClick = onNavigateToSelectChartPattern
         )
-        ButtonMenuItem(R.string.real_time_quotes, onClick = onNavigateToRealTimeQuotes)
+        ButtonMenuItem(R.string.quotes, onClick = onNavigateToQuotes)
         ButtonMenuItem(R.string.settings, onClick = onNavigateToSettings)
         Spacer(modifier = Modifier.height(20.dp))
         TextButton(onClick = {
@@ -96,7 +96,7 @@ fun MainScreen(
 @Composable
 fun ButtonMenuItem(
     texResId: Int,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
@@ -117,7 +117,7 @@ fun MainScreenPreview() {
             ChartPatternTrackerTheme {
                 MainScreen(
                     onNavigateToSelectChartPattern = {},
-                    onNavigateToRealTimeQuotes = {},
+                    onNavigateToQuotes = {},
                     onLogout = {})
             }
         }
