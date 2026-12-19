@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 18/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
+Retrato de 19/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
 
 ## No ar
 
@@ -21,7 +21,7 @@ C4, app honesto: só mostrar o que funciona, com dados corretos. São 12 cartõe
 3. Textos fixos na interface (nuNEg0aE): "Erro ao carregar:", "Confiabilidade:" e o preço em "R$ %.2f".
 4. Lista de padrões só com os que têm detector (F4WlhApP).
 5. Aceite do aviso de risco fora do backup (EHaJuxlV). O aceite já é por conta.
-6. Notícias e Indicadores fora do menu (f3jdRx1X), onde hoje aparecem desativados com o selo Em breve.
+6. Notícias e Indicadores fora do menu (f3jdRx1X).
 7. "Cotações" no lugar de "Cotações em Tempo Real", com o horário do dado e o aviso de atraso (hbZtbcHI).
 8. Toque duplo no Cadastre-se e no aceite do aviso, testado no aparelho (XaqoIPzh).
 9. Ícone adaptativo (kBS4NC07).
@@ -46,7 +46,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Tirar Notícias e Indicadores do menu (f3jdRx1X): em `MainScreen.kt`, hoje os dois só mostram um Toast. Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Trocar "Cotações em Tempo Real" por "Cotações", com o horário do dado e o aviso de atraso (hbZtbcHI). Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
