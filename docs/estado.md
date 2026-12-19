@@ -46,7 +46,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Trocar "Cotações em Tempo Real" por "Cotações", com o horário do dado e o aviso de atraso (hbZtbcHI). Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Testar no aparelho o toque duplo no "Cadastre-se" do login e no aceite do aviso de risco, e pôr guarda onde a tela empilhar (XaqoIPzh). Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
