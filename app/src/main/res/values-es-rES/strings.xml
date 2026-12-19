@@ -3,10 +3,7 @@
     <string name="app_name">Rastreador de Patrones Gráficos</string>
     <string name="main_menu">MENÚ PRINCIPAL</string>
     <string name="pattern_tracker">Rastreador de Patrones Gráficos</string>
-    <string name="financial_news">Noticias Financieras</string>
     <string name="real_time_quotes">Cotizaciones en Tiempo Real</string>
-    <string name="technical_indicators">Indicadores Técnicos</string>
-    <string name="coming_soon">Próximamente</string>
     <string name="logout">Cerrar sesión</string>
     <string name="splash_slogan">Prepárate para descubrir nuevas oportunidades</string>
     <string name="sign_in_your_account">Inicia sesión en tu cuenta</string>
