@@ -10,6 +10,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import br.com.rodorush.chartpatterntracker.ui.screen.ChartDetailScreen
 import br.com.rodorush.chartpatterntracker.ui.screen.ChartPatternDetailScreen
@@ -66,7 +67,7 @@ fun AppNavHost(
         startDestination = startDestination,
         modifier = modifier
     ) {
-        composable(Screen.Main.route) {
+        composable(Screen.Main.route) { backStackEntry ->
             MainScreen(
                 onNavigateToSelectChartPattern = {
                     navController.navigate(Screen.SelectChartPattern.route)
@@ -77,6 +78,9 @@ fun AppNavHost(
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
                 },
+                // O segundo toque de um toque duplo no aceite do aviso pode cair no Sair do menu
+                // que está entrando, e encerraria a sessão recém-aberta.
+                canLogout = backStackEntry::hasEntered,
                 onLogout = onLogout
             )
         }
@@ -217,8 +221,11 @@ fun AppNavHost(
                 onAccept = {
                     // Sem uid a sessão acabou, e o listener da MainActivity já leva ao login.
                     authProvider.currentUserId()?.let(appPreferences::acceptDisclaimer)
+                    // O launchSingleTop descarta o segundo toque que chega antes de o menu cobrir o
+                    // aviso: sem o aviso na pilha para o popUpTo, ele empilharia outro menu.
                     navController.navigate(Screen.Main.route) {
                         popUpTo(Screen.Disclaimer.route) { inclusive = true }
+                        launchSingleTop = true
                     }
                 },
                 onDecline = onLogout,
@@ -249,3 +256,14 @@ fun AppNavHost(
 internal fun NavHostController.popBackStackFrom(entry: NavBackStackEntry) {
     if (currentBackStackEntry?.id == entry.id) popBackStack()
 }
+
+/**
+ * Diz se a tela desta entrada terminou de entrar: durante a transição, a entrada fica abaixo de
+ * `RESUMED`.
+ *
+ * Serve ao botão que coincide com o da tela anterior, porque a tela que entra já recebe os toques, e
+ * o segundo de um toque duplo cai nela. Não serve ao voltar das telas com `BackHandler`, que usam o
+ * [popBackStackFrom].
+ */
+internal fun NavBackStackEntry.hasEntered(): Boolean =
+    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)

@@ -1,9 +1,15 @@
 package br.com.rodorush.chartpatterntracker.navigation
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,9 +23,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Volta ao login a partir das telas de autenticação. A seta e o "Entrar" do cadastro devolvem o
+ * Ida e volta entre o login e as telas que ele abre. A seta e o "Entrar" do cadastro devolvem o
  * login que o abriu, sem empilhar outro: com outro login na pilha, o Voltar do sistema traria o
- * cadastro de novo. E o toque duplo num voltar não desempilha também o login.
+ * cadastro de novo. O toque duplo num voltar não desempilha também o login, e o toque duplo num
+ * link do login abre uma tela só e não volta dela.
  */
 @RunWith(AndroidJUnit4::class)
 class AuthenticationNavHostBackTest {
@@ -86,5 +93,63 @@ class AuthenticationNavHostBackTest {
         voltar.performClick()
         rule.mainClock.autoAdvance = true
         assertLoginSozinhoNaPilha()
+    }
+
+    /**
+     * Dois acionamentos antes de qualquer quadro novo, como no toque duplo que chega inteiro antes
+     * de a tela aberta cobrir o login.
+     */
+    private fun tocarDuasVezesNoLogin(@StringRes link: Int) {
+        abrirLogin()
+        rule.mainClock.autoAdvance = false
+        val no = rule.onNodeWithText(context.getString(link))
+        no.performSemanticsAction(SemanticsActions.OnClick)
+        no.performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.autoAdvance = true
+    }
+
+    private fun assertAbertaUmaVezSobreOLogin(rota: String) {
+        rule.runOnIdle {
+            assertEquals(rota, navController.currentDestination?.route)
+            assertEquals(ROUTE_LOGIN, navController.previousBackStackEntry?.destination?.route)
+        }
+    }
+
+    @Test
+    fun toqueDuploNoCadastreSeAbreUmCadastroSo() {
+        tocarDuasVezesNoLogin(R.string.sign_up)
+        assertAbertaUmaVezSobreOLogin(ROUTE_REGISTER)
+        // A tela que ficou responde: o segundo toque não a deixa presa como ainda entrando.
+        rule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+        assertLoginSozinhoNaPilha()
+    }
+
+    @Test
+    fun toqueDuploNoEsqueciMinhaSenhaAbreUmaTelaSo() {
+        tocarDuasVezesNoLogin(R.string.forgot_password_link)
+        assertAbertaUmaVezSobreOLogin(ROUTE_FORGOT_PASSWORD)
+        rule.onNodeWithText(context.getString(R.string.forgot_password_back_to_login)).performClick()
+        assertLoginSozinhoNaPilha()
+    }
+
+    /**
+     * O "Entrar" do cadastro fica na mesma posição do "Cadastre-se" do login, e o segundo toque de
+     * um toque duplo cai nele com o cadastro ainda entrando.
+     */
+    @Test
+    fun entrarDoCadastroAindaEntrandoNaoVoltaAoLogin() {
+        abrirLogin()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText(context.getString(R.string.sign_up))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        // Alguns quadros compõem o cadastro, sem terminar a transição de entrada.
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        // O login ainda está composto, com o ENTRAR dele, que é um botão. O do cadastro é um texto.
+        rule.onNode(
+            hasText(context.getString(R.string.sign_in)) and
+                SemanticsMatcher.keyNotDefined(SemanticsProperties.Role)
+        ).performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.autoAdvance = true
+        assertAbertaUmaVezSobreOLogin(ROUTE_REGISTER)
     }
 }

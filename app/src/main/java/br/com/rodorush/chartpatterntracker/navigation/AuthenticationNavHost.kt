@@ -35,15 +35,20 @@ fun AuthenticationNavHost(
     AuthProviderWrapper(authProvider = authProvider) {
         NavHost(navController = navController, startDestination = startDestination) {
             composable(ROUTE_LOGIN) {
+                // O launchSingleTop evita que um toque duplo num link empilhe duas telas iguais.
                 LoginScreen(
-                    onNavigateToRegister = { navController.navigate(ROUTE_REGISTER) },
+                    onNavigateToRegister = {
+                        navController.navigate(ROUTE_REGISTER) { launchSingleTop = true }
+                    },
                     onSignedIn = onSignedIn,
                     onNavigateToVerifyEmail = {
                         navController.navigate(ROUTE_VERIFY_EMAIL) {
                             popUpTo(ROUTE_LOGIN) { inclusive = true }
                         }
                     },
-                    onNavigateToForgotPassword = { navController.navigate(ROUTE_FORGOT_PASSWORD) }
+                    onNavigateToForgotPassword = {
+                        navController.navigate(ROUTE_FORGOT_PASSWORD) { launchSingleTop = true }
+                    }
                 )
             }
             composable(ROUTE_REGISTER) { entry ->
@@ -52,9 +57,11 @@ fun AuthenticationNavHost(
                     // A seta e o "Entrar" voltam ao login que abriu o cadastro: um navigate
                     // empilharia outro, e o Voltar do sistema traria o cadastro de novo. O cadastro
                     // fora do topo descarta o segundo toque de um toque duplo, que chegaria com o
-                    // login já no topo e cairia no navigate de reserva.
+                    // login já no topo e cairia no navigate de reserva. E o cadastro ainda entrando
+                    // descarta o do "Cadastre-se", que cai no "Entrar", na mesma posição da tela.
                     onNavigateToLogin = {
                         if (navController.currentBackStackEntry?.id == entry.id &&
+                            entry.hasEntered() &&
                             !navController.popBackStack(ROUTE_LOGIN, inclusive = false)
                         ) {
                             navController.navigate(ROUTE_LOGIN)
