@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 19/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
+Retrato de 21/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/7RGMFlGW), que é privado.
 
 ## No ar
 
@@ -35,7 +35,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Bancada
 
-- **Build:** `test` (376 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 30 testes instrumentados passam no aparelho.
+- **Build:** `test` (376 testes) e `assembleDebug` passam nesta máquina com AGP 9.5.1, Gradle 9.6.0 e a plataforma `android-36` do SDK, e os 35 testes instrumentados passam no aparelho.
 - **Chaves:** o build lê do `local.properties` só o `WEB_CLIENT_ID`, preenchido com o client OAuth do tipo Web do `google-services.json`. O `BRAPI_TOKEN` fica no arquivo só como origem do segredo da função, e o build o ignora. O SHA-1 da chave de debug desta máquina está registrado no app Android do projeto Firebase. O segredo de debug do App Check do Galaxy não está cadastrado no Console: a troca volta `403 App attestation failed`, e o app segue com o token placeholder, o que só funciona enquanto nenhum serviço exige App Check.
 - **Aparelho:** os testes rodam num Galaxy S26 FE (1080x2340, 450 dpi, Android 17), pelo cabo. Ele aparece no `adb devices` com a Depuração USB ligada e o Bloqueador automático desligado. Não há emulador, porque o PC não o sustenta. O tablet é o próprio aparelho com a densidade forçada (`adb shell wm density 280`, largura mínima de 617dp). Nenhum aparelho da bancada roda com página de 16 KB, e por isso os 16 KB são conferidos no pacote gerado.
 - **Pendente no aparelho:** a conta com senha e Google vinculados, e a exclusão e a troca de e-mail no aparelho sem bloqueio de tela. Os dois caminhos têm testes de unidade. O detalhe de cada verificação feita fica no PR e no cartão da entrega.
@@ -46,7 +46,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-Testar no aparelho o toque duplo no "Cadastre-se" do login e no aceite do aviso de risco, e pôr guarda onde a tela empilhar (XaqoIPzh). Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
+Criar o ícone adaptativo (kBS4NC07). Quem comentar no post de abertura pedindo para testar o Beta entra na lista do cartão de testadores (RYQjL64K), no Backlog.
 
 ## Abertura do código
 
