@@ -53,9 +53,17 @@ import br.com.rodorush.chartpatterntracker.util.LocalAuthProvider
 import br.com.rodorush.chartpatterntracker.util.provider.mock.MockAuthProvider
 import br.com.rodorush.chartpatterntracker.viewmodel.AuthenticationViewModel
 
+/**
+ * Cadastro por e-mail e senha ou pelo Google.
+ *
+ * @param onNavigateBack a seta do topo.
+ * @param onNavigateToLogin o "Entrar" do rodapé, separado da seta porque coincide na tela com o
+ * link do login que abre o cadastro.
+ */
 @Composable
 fun RegisterScreen(
     onSignedIn: () -> Unit,
+    onNavigateBack: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
     onNavigateToVerifyEmail: () -> Unit = {},
     viewModel: AuthenticationViewModel = viewModel()
@@ -102,7 +110,7 @@ fun RegisterScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onNavigateToLogin) {
+            IconButton(onClick = onNavigateBack) {
                 Icon(
                     imageVector = ImageVector.vectorResource(id = R.drawable.baseline_arrow_back_24), // Substitua pelo seu ícone de voltar
                     contentDescription = stringResource(R.string.back)

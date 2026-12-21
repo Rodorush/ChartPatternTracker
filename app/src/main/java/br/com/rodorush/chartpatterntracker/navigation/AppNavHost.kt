@@ -68,15 +68,16 @@ fun AppNavHost(
         modifier = modifier
     ) {
         composable(Screen.Main.route) { backStackEntry ->
+            // O launchSingleTop evita que um toque duplo num item empilhe duas telas iguais.
             MainScreen(
                 onNavigateToSelectChartPattern = {
-                    navController.navigate(Screen.SelectChartPattern.route)
+                    navController.navigate(Screen.SelectChartPattern.route) { launchSingleTop = true }
                 },
                 onNavigateToQuotes = {
-                    navController.navigate(Screen.Quotes.route)
+                    navController.navigate(Screen.Quotes.route) { launchSingleTop = true }
                 },
                 onNavigateToSettings = {
-                    navController.navigate(Screen.Settings.route)
+                    navController.navigate(Screen.Settings.route) { launchSingleTop = true }
                 },
                 // O segundo toque de um toque duplo no aceite do aviso pode cair no Sair do menu
                 // que está entrando, e encerraria a sessão recém-aberta.

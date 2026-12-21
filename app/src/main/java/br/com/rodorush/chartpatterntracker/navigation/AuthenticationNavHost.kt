@@ -52,21 +52,23 @@ fun AuthenticationNavHost(
                 )
             }
             composable(ROUTE_REGISTER) { entry ->
+                // A seta e o "Entrar" voltam ao login que abriu o cadastro: um navigate empilharia
+                // outro, e o Voltar do sistema traria o cadastro de novo. O cadastro fora do topo
+                // descarta o segundo toque de um toque duplo, que chegaria com o login já no topo e
+                // cairia no navigate de reserva.
+                val backToLogin: () -> Unit = {
+                    if (navController.currentBackStackEntry?.id == entry.id &&
+                        !navController.popBackStack(ROUTE_LOGIN, inclusive = false)
+                    ) {
+                        navController.navigate(ROUTE_LOGIN)
+                    }
+                }
                 RegisterScreen(
                     onSignedIn = onSignedIn,
-                    // A seta e o "Entrar" voltam ao login que abriu o cadastro: um navigate
-                    // empilharia outro, e o Voltar do sistema traria o cadastro de novo. O cadastro
-                    // fora do topo descarta o segundo toque de um toque duplo, que chegaria com o
-                    // login já no topo e cairia no navigate de reserva. E o cadastro ainda entrando
-                    // descarta o do "Cadastre-se", que cai no "Entrar", na mesma posição da tela.
-                    onNavigateToLogin = {
-                        if (navController.currentBackStackEntry?.id == entry.id &&
-                            entry.hasEntered() &&
-                            !navController.popBackStack(ROUTE_LOGIN, inclusive = false)
-                        ) {
-                            navController.navigate(ROUTE_LOGIN)
-                        }
-                    },
+                    onNavigateBack = backToLogin,
+                    // O "Entrar" fica na mesma posição do "Cadastre-se" do login: com o cadastro
+                    // ainda entrando, o toque é o segundo de um toque duplo que o abriu.
+                    onNavigateToLogin = { if (entry.hasEntered()) backToLogin() },
                     onNavigateToVerifyEmail = {
                         navController.navigate(ROUTE_VERIFY_EMAIL) {
                             popUpTo(ROUTE_LOGIN) { inclusive = true }
@@ -76,7 +78,8 @@ fun AuthenticationNavHost(
             }
             composable(ROUTE_FORGOT_PASSWORD) { entry ->
                 ForgotPasswordScreen(
-                    onNavigateBack = { navController.popBackStackFrom(entry) }
+                    // Com o zoom da tela, o voltar coincide com o link do login que abriu esta tela.
+                    onNavigateBack = { if (entry.hasEntered()) navController.popBackStackFrom(entry) }
                 )
             }
             composable(ROUTE_VERIFY_EMAIL) {

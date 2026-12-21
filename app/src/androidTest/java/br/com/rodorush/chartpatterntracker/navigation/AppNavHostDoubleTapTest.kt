@@ -23,14 +23,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Toque duplo no "Li e concordo" do primeiro uso: abre um menu só, e o segundo toque, que pode cair
- * no Sair do menu que está entrando, não encerra a sessão.
+ * Toque duplo no "Li e concordo" do primeiro uso e nos itens do menu: abre uma tela só. E o segundo
+ * toque no aceite, que pode cair no Sair do menu que está entrando, não encerra a sessão.
  *
  * O aceite é gravado nas preferências do app instalado, então o teste usa uma conta própria e
  * devolve o conjunto de aceites que encontrou.
  */
 @RunWith(AndroidJUnit4::class)
-class AppNavHostDisclaimerAcceptTest {
+class AppNavHostDoubleTapTest {
 
     @get:Rule
     val rule = createComposeRule()
@@ -110,6 +110,22 @@ class AppNavHostDisclaimerAcceptTest {
         rule.mainClock.autoAdvance = true
         assertMenuSozinhoNaPilha()
         assertSairFunciona()
+    }
+
+    /** Configurações representa os três itens do menu: os outros dois abrem telas que usam a rede. */
+    @Test
+    fun toqueDuploEmConfiguracoesAbreUmaTelaSo() {
+        abrirAviso()
+        acionar(R.string.disclaimer_accept)
+        assertMenuSozinhoNaPilha()
+        rule.mainClock.autoAdvance = false
+        acionar(R.string.settings)
+        acionar(R.string.settings)
+        rule.mainClock.autoAdvance = true
+        rule.runOnIdle {
+            assertEquals(Screen.Settings.route, navController.currentDestination?.route)
+            assertEquals(Screen.Main.route, navController.previousBackStackEntry?.destination?.route)
+        }
     }
 
     private companion object {

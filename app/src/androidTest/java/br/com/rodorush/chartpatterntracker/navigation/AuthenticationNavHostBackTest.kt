@@ -119,8 +119,8 @@ class AuthenticationNavHostBackTest {
     fun toqueDuploNoCadastreSeAbreUmCadastroSo() {
         tocarDuasVezesNoLogin(R.string.sign_up)
         assertAbertaUmaVezSobreOLogin(ROUTE_REGISTER)
-        // A tela que ficou responde: o segundo toque não a deixa presa como ainda entrando.
-        rule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+        // O "Entrar", que espera a tela terminar de entrar, responde: o segundo toque não a prende.
+        rule.onNodeWithText(context.getString(R.string.sign_in)).performClick()
         assertLoginSozinhoNaPilha()
     }
 
@@ -132,18 +132,21 @@ class AuthenticationNavHostBackTest {
         assertLoginSozinhoNaPilha()
     }
 
+    /** Alguns quadros compõem a tela aberta pelo [link], sem terminar a transição de entrada. */
+    private fun abrirSemTerminarDeEntrar(@StringRes link: Int) {
+        abrirLogin()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText(context.getString(link)).performSemanticsAction(SemanticsActions.OnClick)
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+    }
+
     /**
      * O "Entrar" do cadastro fica na mesma posição do "Cadastre-se" do login, e o segundo toque de
      * um toque duplo cai nele com o cadastro ainda entrando.
      */
     @Test
     fun entrarDoCadastroAindaEntrandoNaoVoltaAoLogin() {
-        abrirLogin()
-        rule.mainClock.autoAdvance = false
-        rule.onNodeWithText(context.getString(R.string.sign_up))
-            .performSemanticsAction(SemanticsActions.OnClick)
-        // Alguns quadros compõem o cadastro, sem terminar a transição de entrada.
-        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        abrirSemTerminarDeEntrar(R.string.sign_up)
         // O login ainda está composto, com o ENTRAR dele, que é um botão. O do cadastro é um texto.
         rule.onNode(
             hasText(context.getString(R.string.sign_in)) and
@@ -151,5 +154,25 @@ class AuthenticationNavHostBackTest {
         ).performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.autoAdvance = true
         assertAbertaUmaVezSobreOLogin(ROUTE_REGISTER)
+    }
+
+    /** A seta não coincide com nada do login: quem desiste logo ao abrir volta no primeiro toque. */
+    @Test
+    fun setaDoCadastroAindaEntrandoVoltaAoLogin() {
+        abrirSemTerminarDeEntrar(R.string.sign_up)
+        rule.onNodeWithContentDescription(context.getString(R.string.back))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.autoAdvance = true
+        assertLoginSozinhoNaPilha()
+    }
+
+    /** Com o zoom da tela, o voltar da senha esquecida coincide com o link do login que a abre. */
+    @Test
+    fun voltarDaSenhaEsquecidaAindaEntrandoNaoVoltaAoLogin() {
+        abrirSemTerminarDeEntrar(R.string.forgot_password_link)
+        rule.onNodeWithText(context.getString(R.string.forgot_password_back_to_login))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.autoAdvance = true
+        assertAbertaUmaVezSobreOLogin(ROUTE_FORGOT_PASSWORD)
     }
 }
