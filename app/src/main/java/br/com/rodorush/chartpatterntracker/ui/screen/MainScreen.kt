@@ -35,11 +35,17 @@ import br.com.rodorush.chartpatterntracker.ui.component.AuthProviderWrapper
 import br.com.rodorush.chartpatterntracker.ui.theme.ChartPatternTrackerTheme
 import br.com.rodorush.chartpatterntracker.util.provider.mock.MockAuthProvider
 
+/**
+ * Menu principal.
+ *
+ * @param canLogout consultado a cada toque no Sair; `false` descarta o toque, sem o aviso de saída.
+ */
 @Composable
 fun MainScreen(
     onNavigateToSelectChartPattern: () -> Unit,
     onNavigateToQuotes: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
+    canLogout: () -> Boolean = { true },
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -81,6 +87,7 @@ fun MainScreen(
         ButtonMenuItem(R.string.settings, onClick = onNavigateToSettings)
         Spacer(modifier = Modifier.height(20.dp))
         TextButton(onClick = {
+            if (!canLogout()) return@TextButton
             // O signOut fica com a MainActivity, depois do portão de saída: chamado aqui antes,
             // o AuthStateListener poderia tratar o Sair como sessão encerrada fora do app.
             Toast.makeText(context,
